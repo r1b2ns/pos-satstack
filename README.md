@@ -16,7 +16,7 @@ The app is built with **Kotlin + Jetpack Compose** and follows a layered archite
 
 ### Wallet abstractions
 
-Six library-agnostic contracts sit between the UI and BDK: `OnChainWalletEngine`, `Signer`, `ChainDataSource`, `WalletStorage`, `SignerSecretStore`, and `BiometricAuthenticator`. Swapping the chain backend (Esplora ↔ Kyoto ↔ Floresta) or adding a hardware signer (TAPSIGNER, airgap QR) is localised to a single `@Binds` change plus a Gradle dep flip.
+Five library-agnostic contracts sit between the UI and BDK: `OnChainWalletEngine`, `Signer`, `ChainDataSource`, `WalletStorage`, and `SignerSecretStore`. Swapping the chain backend (Esplora ↔ Kyoto ↔ Floresta) or adding a hardware signer (TAPSIGNER, airgap QR) is localised to a single `@Binds` change plus a Gradle dep flip.
 
 See [**docs/architecture.md**](docs/architecture.md) for the wiring diagrams (contract ↔ implementation, send flow, chain-backend swap) and the step-by-step swap procedure.
 
@@ -41,12 +41,10 @@ wallet/
     EsploraChainDataSource.kt          — active backend (via BDK EsploraClient)
   signer/
     Signer.kt / SigningContext.kt      — signer contract
-    BdkSeedSigner.kt                   — software seed + biometric
+    BdkSeedSigner.kt                   — software seed signer
     SignerSecretStore.kt               — mnemonic contract
-    AndroidKeystoreSignerSecretStore.kt— StrongBox + auth-required
-    MnemonicCipher.kt                  — dedicated Keystore AES-GCM key
-    BiometricAuthenticator.kt          — prompt contract
-    AndroidBiometricAuthenticator.kt   — BiometricPrompt impl
+    AndroidKeystoreSignerSecretStore.kt— EncryptedSharedPreferences + Keystore MasterKey
+    SecurityPosture.kt                 — StrongBox / TEE / software report
     ActivityHolder.kt                  — weak ref to the resumed FragmentActivity
   storage/
     WalletStorage.kt                   — descriptor persistence contract
@@ -55,7 +53,7 @@ wallet/
 
 ### Security
 
-- **Mnemonic** lives in a dedicated `mnemonic_secure_prefs` file, double-wrapped: the prefs file itself is encrypted by a non-auth-required `MasterKey`, and the mnemonic payload inside is encrypted again by a separate AndroidKeyStore AES-GCM key with `setUserAuthenticationRequired(true)` and a 30-second validity window. Reading the mnemonic therefore always requires a recent biometric/PIN prompt via [`BiometricPrompt`](https://developer.android.com/reference/androidx/biometric/BiometricPrompt). StrongBox is attempted first, falling back to TEE.
+- **Mnemonic** lives in a dedicated `mnemonic_secure_prefs` file, encrypted with AES-256-GCM by `EncryptedSharedPreferences` under a `MasterKey` kept in the AndroidKeyStore. StrongBox is attempted first, falling back to TEE. No biometric or PIN prompt is required to read it, because POS terminals often have no biometric sensor; protection comes from the device-bound key and the app's private storage.
 - **Descriptors** live in a separate `wallet_secure_prefs` file, encrypted at rest by a standard `MasterKey`. Reads do not prompt the user (no need — descriptors are accessed on every boot).
 - **Wallet SQLite cache** is stored under `noBackupFilesDir/bdk/` so it is excluded from Android cloud backup. `noBackupFilesDir/ldk/` is reserved for the future Lightning node state.
 - **`allowBackup="false"`** plus explicit [`data_extraction_rules.xml`](app/src/main/res/xml/data_extraction_rules.xml) block both secure prefs files from cloud backup and device transfer.
@@ -111,7 +109,6 @@ wallet/
 | Bitcoin wallet | BDK Android 2.3.1 |
 | Chain backend | Esplora (via BDK `EsploraClient`); Kyoto / Floresta reserved as swap targets |
 | Secure storage | EncryptedSharedPreferences (security-crypto 1.1.0-alpha06) |
-| Biometric | `androidx.biometric` 1.2.0-alpha05 + AndroidKeyStore auth-required key |
 | QR code | ZXing Core 3.5.3 |
 | Serialization | kotlinx-serialization |
 
