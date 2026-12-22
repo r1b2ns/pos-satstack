@@ -2,13 +2,18 @@ package com.possatstack.app.ui.wallet
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.possatstack.app.store.StoreSettings
 import com.possatstack.app.wallet.OnChainWalletEngine
 import com.possatstack.app.wallet.SyncProgress
 import com.possatstack.app.wallet.WalletBackup
 import com.possatstack.app.wallet.WalletError
 import com.possatstack.app.wallet.WalletNetwork
 import com.possatstack.app.wallet.WalletTransaction
+import com.possatstack.app.wallet.lightning.LightningEngine
+import com.possatstack.app.wallet.payment.ChargeRecordStore
+import com.possatstack.app.wallet.send.SendCoordinator
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +28,10 @@ class WalletViewModel
     @Inject
     constructor(
         private val engine: OnChainWalletEngine,
+        private val lightningEngine: LightningEngine,
+        private val storeSettings: StoreSettings,
+        private val chargeRecords: ChargeRecordStore,
+        private val sends: SendCoordinator,
     ) : ViewModel() {
         data class State(
             val isLoading: Boolean = false,
@@ -43,10 +52,13 @@ class WalletViewModel
             val network: WalletNetwork? = null,
             /** Populated by [loadMnemonic]; cleared by [clearMnemonicFromState]. */
             val mnemonic: String? = null,
+            val isBlockedBySend: Boolean = false,
         )
 
         private val _state = MutableStateFlow(State())
         val state: StateFlow<State> = _state.asStateFlow()
+
+        private var syncJob: Job? = null
 
         init {
             initWallet()
@@ -58,41 +70,35 @@ class WalletViewModel
                     _state.update { it.copy(isInitialized = true, hasWallet = false) }
                     return@launch
                 }
-                _state.update { it.copy(isLoading = true) }
+                _state.update { it.copy(isLoading = true, isInitialized = true, hasWallet = true) }
                 runCatching { engine.loadWallet() }
                     .onSuccess {
                         val network = runCatching { engine.getNetwork() }.getOrNull()
                         _state.update {
-                            it.copy(
-                                isLoading = false,
-                                isInitialized = true,
-                                hasWallet = true,
-                                network = network,
-                            )
+                            it.copy(isLoading = false, network = network)
                         }
                         syncWallet()
                     }
                     .onFailure { exception ->
                         _state.update {
-                            it.copy(
-                                isLoading = false,
-                                isInitialized = true,
-                                errorMessage = exception.message,
-                            )
+                            it.copy(isLoading = false, errorMessage = exception.message)
                         }
                     }
             }
         }
 
-        fun createWallet() {
+        fun createWallet(onCreated: () -> Unit = {}) {
             viewModelScope.launch {
+                if (isBlockedBySend()) return@launch
                 _state.update { it.copy(isLoading = true) }
                 runCatching { engine.createWallet(WalletNetwork.SIGNET) }
                     .onSuccess {
+                        startOver(isBackupConfirmed = false)
                         val network = runCatching { engine.getNetwork() }.getOrNull()
                         _state.update {
                             it.copy(isLoading = false, hasWallet = true, network = network)
                         }
+                        onCreated()
                         syncWallet()
                     }
                     .onFailure { exception ->
@@ -103,21 +109,32 @@ class WalletViewModel
 
         fun deleteWallet() {
             viewModelScope.launch {
+                if (isBlockedBySend()) return@launch
+                syncJob?.cancel()
+                _state.update { it.copy(isLoading = true) }
+                runCatching { lightningEngine.wipe() }
                 runCatching { engine.deleteWallet() }
+                forgetWalletData(isBackupConfirmed = false)
                 _state.value = State(isInitialized = true, hasWallet = false)
             }
         }
 
-        fun importWallet(mnemonic: String) {
+        fun importWallet(
+            mnemonic: String,
+            onImported: () -> Unit = {},
+        ) {
             viewModelScope.launch {
+                if (isBlockedBySend()) return@launch
                 _state.update { it.copy(isLoading = true) }
                 val mnemonicChars = mnemonic.toCharArray()
                 try {
                     engine.importWallet(WalletBackup.Bip39(mnemonicChars, WalletNetwork.SIGNET))
+                    startOver(isBackupConfirmed = true)
                     val network = runCatching { engine.getNetwork() }.getOrNull()
                     _state.update {
                         it.copy(isLoading = false, hasWallet = true, network = network)
                     }
+                    onImported()
                     syncWallet()
                 } catch (exception: WalletError) {
                     _state.update { it.copy(isLoading = false, errorMessage = exception.message) }
@@ -127,6 +144,30 @@ class WalletViewModel
                     mnemonicChars.fill('\u0000')
                 }
             }
+        }
+
+        private suspend fun startOver(isBackupConfirmed: Boolean) {
+            forgetWalletData(isBackupConfirmed)
+            runCatching {
+                lightningEngine.wipe()
+                lightningEngine.start()
+            }
+        }
+
+        private suspend fun forgetWalletData(isBackupConfirmed: Boolean) {
+            storeSettings.setBackupConfirmed(isBackupConfirmed)
+            runCatching { chargeRecords.clear() }
+            runCatching { sends.clear() }
+        }
+
+        private suspend fun isBlockedBySend(): Boolean {
+            val isBlocked = engine.hasWallet() && runCatching { sends.hasPending() }.getOrDefault(true)
+            if (isBlocked) _state.update { it.copy(isBlockedBySend = true) }
+            return isBlocked
+        }
+
+        fun dismissSendBlock() {
+            _state.update { it.copy(isBlockedBySend = false) }
         }
 
         fun loadReceiveAddress() {
@@ -143,37 +184,40 @@ class WalletViewModel
         }
 
         fun syncWallet() {
-            viewModelScope.launch {
-                if (!engine.hasWallet()) return@launch
+            syncJob?.cancel()
+            syncJob =
+                viewModelScope.launch {
+                    if (!engine.hasWallet()) return@launch
 
-                _state.update { it.copy(syncProgress = SyncProgress.Syncing(0)) }
+                    _state.update { it.copy(syncProgress = SyncProgress.Syncing(0)) }
 
-                var progressPercent = 0
-                val progressJob: Job =
-                    viewModelScope.launch {
-                        while (progressPercent < 90) {
-                            delay(700)
-                            progressPercent = minOf(progressPercent + 15, 90)
-                            _state.update { it.copy(syncProgress = SyncProgress.Syncing(progressPercent)) }
+                    var progressPercent = 0
+                    val progressJob: Job =
+                        launch {
+                            while (progressPercent < 90) {
+                                delay(700)
+                                progressPercent = minOf(progressPercent + 15, 90)
+                                _state.update { it.copy(syncProgress = SyncProgress.Syncing(progressPercent)) }
+                            }
+                        }
+
+                    runCatching {
+                        engine.sync { progress ->
+                            _state.update { it.copy(syncProgress = progress) }
                         }
                     }
-
-                runCatching {
-                    engine.sync { progress ->
-                        _state.update { it.copy(syncProgress = progress) }
-                    }
+                        .also { progressJob.cancel() }
+                        .onSuccess {
+                            _state.update { it.copy(syncProgress = SyncProgress.Syncing(100)) }
+                            loadBalanceAfterSync()
+                        }
+                        .onFailure { exception ->
+                            if (exception is CancellationException) throw exception
+                            _state.update {
+                                it.copy(syncProgress = SyncProgress.Idle, errorMessage = exception.message)
+                            }
+                        }
                 }
-                    .also { progressJob.cancel() }
-                    .onSuccess {
-                        _state.update { it.copy(syncProgress = SyncProgress.Syncing(100)) }
-                        loadBalanceAfterSync()
-                    }
-                    .onFailure { exception ->
-                        _state.update {
-                            it.copy(syncProgress = SyncProgress.Idle, errorMessage = exception.message)
-                        }
-                    }
-            }
         }
 
         fun loadTransactions() {

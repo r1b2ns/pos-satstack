@@ -24,6 +24,7 @@ import com.possatstack.app.wallet.chain.ChainSyncProvider
 import com.possatstack.app.wallet.signer.SignerSecretStore
 import com.possatstack.app.wallet.storage.WalletStorage
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -82,6 +83,7 @@ class BdkOnChainEngine
         private val chainSyncProvider: ChainSyncProvider,
     ) : OnChainWalletEngine {
         private val mutex = Mutex()
+        private val syncMutex = Mutex()
         private var wallet: Wallet? = null
         private var persister: Persister? = null
 
@@ -211,8 +213,6 @@ class BdkOnChainEngine
                                 IllegalArgumentException("Backup kind ${backup::class.simpleName} not supported yet"),
                             )
 
-                    resetDatabaseAndState()
-
                     try {
                         val bdkNetwork = bip39.network.toBdkNetwork()
                         val mnemonicString = String(bip39.mnemonic)
@@ -226,6 +226,7 @@ class BdkOnChainEngine
                                 @Suppress("UNUSED_EXPRESSION")
                                 mnemonicString
                             }
+                        resetDatabaseAndState()
                         val rootKey = DescriptorSecretKey(bdkNetwork, parsedMnemonic, null)
 
                         val externalDescriptor = Descriptor.newBip84(rootKey, KeychainKind.EXTERNAL, bdkNetwork)
@@ -450,37 +451,59 @@ class BdkOnChainEngine
 
         override suspend fun sync(onProgress: (SyncProgress) -> Unit): Unit =
             withContext(Dispatchers.IO) {
-                mutex.withLock {
-                    val activeWallet = requireLoaded()
-                    val activePersister = requireNotNull(persister) { "Persister not initialised" }
-                    val network = requireNotNull(walletStorage.load()?.network) { "Network unknown" }
-
-                    val isFullScan =
-                        !walletStorage.isFullScanDone() ||
-                            walletStorage.storedChainBackend() != BuildConfig.CHAIN_BACKEND
+                syncMutex.withLock {
+                    val target = mutex.withLock { syncTarget() }
 
                     AppLogger.info(
                         TAG,
-                        "Sync start (fullScan=$isFullScan, network=$network, backend=${BuildConfig.CHAIN_BACKEND})",
+                        "Sync start (fullScan=${target.isFullScan}, network=${target.network}, " +
+                            "backend=${BuildConfig.CHAIN_BACKEND})",
                     )
 
                     try {
                         chainSyncProvider.sync(
-                            wallet = activeWallet,
-                            network = network,
-                            fullScan = isFullScan,
+                            wallet = target.wallet,
+                            network = target.network,
+                            fullScan = target.isFullScan,
                             onProgress = onProgress,
                         )
-                        activeWallet.persist(activePersister)
-                        walletStorage.markFullScanDone()
-                        walletStorage.markChainBackend(BuildConfig.CHAIN_BACKEND)
-                        AppLogger.info(TAG, "Sync complete")
+                        mutex.withLock { finishSync(target) }
+                    } catch (exception: CancellationException) {
+                        throw exception
                     } catch (exception: Exception) {
                         onProgress(SyncProgress.Idle)
                         throw exception.toWalletError()
                     }
                 }
             }
+
+        private class SyncTarget(
+            val wallet: Wallet,
+            val persister: Persister,
+            val network: WalletNetwork,
+            val isFullScan: Boolean,
+        )
+
+        private fun syncTarget() =
+            SyncTarget(
+                wallet = requireLoaded(),
+                persister = requireNotNull(persister) { "Persister not initialised" },
+                network = requireNotNull(walletStorage.load()?.network) { "Network unknown" },
+                isFullScan =
+                    !walletStorage.isFullScanDone() ||
+                        walletStorage.storedChainBackend() != BuildConfig.CHAIN_BACKEND,
+            )
+
+        private fun finishSync(target: SyncTarget) {
+            if (wallet !== target.wallet) {
+                AppLogger.info(TAG, "Sync result dropped, the wallet was replaced")
+                return
+            }
+            target.wallet.persist(target.persister)
+            walletStorage.markFullScanDone()
+            walletStorage.markChainBackend(BuildConfig.CHAIN_BACKEND)
+            AppLogger.info(TAG, "Sync complete")
+        }
 
         // ─────────────────────────────────────────────────────────────────────
         //  Helpers

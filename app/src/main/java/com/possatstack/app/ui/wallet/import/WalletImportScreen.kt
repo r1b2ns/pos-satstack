@@ -49,7 +49,11 @@ fun WalletImportScreen(
     val clipboardManager = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }
 
+    val importFailed = stringResource(R.string.import_failed)
+    val blockedBySend = stringResource(R.string.wallet_send_pending_message)
+
     var mnemonic by remember { mutableStateOf("") }
+    var hasSubmitted by remember { mutableStateOf(false) }
 
     val wordCount =
         remember(mnemonic) {
@@ -57,14 +61,16 @@ fun WalletImportScreen(
         }
     val isValid = wordCount == 12 || wordCount == 24
 
-    // Navigate back automatically after successful import
-    LaunchedEffect(state.hasWallet) {
-        if (state.hasWallet && mnemonic.isNotBlank()) onImported()
+    LaunchedEffect(state.isBlockedBySend) {
+        if (state.isBlockedBySend) {
+            snackbarHostState.showSnackbar(blockedBySend)
+            viewModel.dismissSendBlock()
+        }
     }
 
     LaunchedEffect(state.errorMessage) {
-        state.errorMessage?.let {
-            snackbarHostState.showSnackbar(it)
+        if (state.errorMessage != null && hasSubmitted) {
+            snackbarHostState.showSnackbar(importFailed)
             viewModel.clearError()
         }
     }
@@ -116,7 +122,7 @@ fun WalletImportScreen(
                 },
                 supportingText = {
                     Text(
-                        text = "$wordCount / 12 or 24 words",
+                        text = stringResource(R.string.import_word_count, wordCount),
                         color =
                             if (isValid) {
                                 MaterialTheme.colorScheme.primary
@@ -128,7 +134,11 @@ fun WalletImportScreen(
             )
 
             Button(
-                onClick = { viewModel.importWallet(mnemonic.trim()) },
+                onClick = {
+                    hasSubmitted = true
+                    viewModel.clearError()
+                    viewModel.importWallet(mnemonic.trim(), onImported)
+                },
                 enabled = isValid && !state.isLoading,
                 modifier = Modifier.fillMaxWidth(),
             ) {

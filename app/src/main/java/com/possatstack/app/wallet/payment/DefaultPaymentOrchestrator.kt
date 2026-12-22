@@ -4,6 +4,16 @@ import com.possatstack.app.util.AppLogger
 import com.possatstack.app.wallet.OnChainWalletEngine
 import com.possatstack.app.wallet.Txid
 import com.possatstack.app.wallet.WalletError
+import com.possatstack.app.wallet.lightning.LightningEngine
+import com.possatstack.app.wallet.lightning.LightningEngineState
+import com.possatstack.app.wallet.lightning.LightningEvent
+import com.possatstack.app.wallet.lightning.LightningUnavailableReason
+import com.possatstack.app.wallet.rate.CurrencyCode
+import com.possatstack.app.wallet.rate.ExchangeRate
+import com.possatstack.app.wallet.rate.ExchangeRateProvider
+import com.possatstack.app.wallet.rate.FiatAmount
+import com.possatstack.app.wallet.rate.FiatConversion
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -13,6 +23,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -45,12 +56,24 @@ import javax.inject.Singleton
 @Singleton
 class DefaultPaymentOrchestrator internal constructor(
     private val engine: OnChainWalletEngine,
+    private val lightningEngine: LightningEngine,
+    private val rateProvider: ExchangeRateProvider,
+    private val chargeRecords: ChargeRecordStore,
     private val scope: CoroutineScope,
     private val pollIntervalMs: Long,
+    private val now: () -> Long = System::currentTimeMillis,
 ) : PaymentOrchestrator {
     @Inject
-    constructor(engine: OnChainWalletEngine) : this(
+    constructor(
+        engine: OnChainWalletEngine,
+        lightningEngine: LightningEngine,
+        rateProvider: ExchangeRateProvider,
+        chargeRecords: ChargeRecordStore,
+    ) : this(
         engine = engine,
+        lightningEngine = lightningEngine,
+        rateProvider = rateProvider,
+        chargeRecords = chargeRecords,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
         pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
     )
@@ -59,20 +82,30 @@ class DefaultPaymentOrchestrator internal constructor(
     private val statuses = ConcurrentHashMap<String, MutableStateFlow<ChargeStatus>>()
     private val monitors = ConcurrentHashMap<String, Job>()
     private val baselines = ConcurrentHashMap<String, Set<String>>()
+    private val chargeIdsByInvoice = ConcurrentHashMap<String, String>()
+
+    init {
+        scope.launch { lightningEngine.events.collect(::onLightningEvent) }
+    }
 
     override suspend fun availableMethods(): List<PaymentMethod> =
-        if (engine.hasWallet()) listOf(PaymentMethod.OnChain) else emptyList()
+        buildList {
+            if (lightningEngine.state.value == LightningEngineState.Ready) add(PaymentMethod.Lightning)
+            if (engine.hasWallet()) add(PaymentMethod.OnChain)
+        }
 
     override suspend fun createCharge(
         method: PaymentMethod,
-        amountSats: Long,
+        amount: FiatAmount,
         memo: String?,
     ): Charge {
-        require(amountSats > 0) { "amountSats must be > 0" }
+        require(amount.minorUnits > 0) { "amount must be > 0" }
         return when (method) {
-            is PaymentMethod.OnChain -> createOnChainCharge(amountSats, memo)
-            is PaymentMethod.Lightning ->
-                throw WalletError.Unknown(UnsupportedOperationException("Lightning charges arrive in Fase 5"))
+            is PaymentMethod.OnChain -> {
+                val rate = freshRate(amount.currency)
+                createOnChainCharge(FiatConversion.toSats(amount, rate), memo, amount, rate)
+            }
+            is PaymentMethod.Lightning -> createLightningCharge(amount, memo)
             is PaymentMethod.BearerCard ->
                 throw WalletError.Unknown(UnsupportedOperationException("SATSCARD charges arrive in Fase 5"))
         }
@@ -82,9 +115,12 @@ class DefaultPaymentOrchestrator internal constructor(
 
     override fun getCharge(chargeId: String): Charge? = charges[chargeId]
 
+    override fun expiredCharges(): List<Charge> =
+        charges.values.filter { statuses[it.id]?.value == ChargeStatus.Expired }
+
     override suspend fun cancelCharge(chargeId: String) {
         monitors.remove(chargeId)?.cancel()
-        statuses[chargeId]?.value = ChargeStatus.Cancelled
+        statuses[chargeId]?.update { if (it.isSettled()) it else ChargeStatus.Cancelled }
         baselines.remove(chargeId)
         AppLogger.info(TAG, "Charge $chargeId cancelled")
     }
@@ -98,9 +134,140 @@ class DefaultPaymentOrchestrator internal constructor(
 
     // ─────────────────────────────────────────────────────────────────────
 
+    private suspend fun createLightningCharge(
+        amount: FiatAmount,
+        memo: String?,
+    ): Charge {
+        requireLightningReady()
+        val rate = freshRate(amount.currency)
+        val amountSats = FiatConversion.toSats(amount, rate)
+        val invoice = lightningEngine.createInvoice(amountSats, memo, INVOICE_EXPIRY_SECONDS)
+
+        val id = UUID.randomUUID().toString()
+        val charge =
+            Charge(
+                id = id,
+                method = PaymentMethod.Lightning,
+                amountSats = amountSats,
+                memo = memo,
+                payload = ChargePayload.LightningInvoice(invoice.bolt11),
+                createdAtEpochMs = now(),
+                fiatAmount = amount,
+                rate = rate,
+                expiresAtEpochMs = invoice.expiresAtEpochMs,
+            )
+
+        charges[id] = charge
+        statuses[id] = MutableStateFlow(ChargeStatus.Pending)
+        chargeIdsByInvoice[invoice.bolt11] = id
+        monitors[id] = scope.launch { expireLightningCharge(id, invoice.expiresAtEpochMs) }
+
+        AppLogger.info(TAG, "Lightning charge $id created for $amountSats sat")
+        remember(charge, invoice.bolt11, amount, rate)
+        return charge
+    }
+
+    private suspend fun remember(
+        charge: Charge,
+        invoice: String,
+        amount: FiatAmount,
+        rate: ExchangeRate,
+    ) {
+        try {
+            chargeRecords.save(
+                ChargeRecord(
+                    invoice = invoice,
+                    minorUnits = amount.minorUnits,
+                    currency = amount.currency.value,
+                    btcPrice = rate.btcPrice.toPlainString(),
+                    rateSource = rate.source,
+                    rateFetchedAtEpochMs = rate.fetchedAtEpochMs,
+                    createdAtEpochMs = charge.createdAtEpochMs,
+                ),
+            )
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            AppLogger.warning(TAG, "Could not record charge ${charge.id}: ${exception.javaClass.simpleName}")
+        }
+    }
+
+    private fun requireLightningReady() {
+        val reason =
+            when (val state = lightningEngine.state.value) {
+                is LightningEngineState.Ready -> return
+                is LightningEngineState.Unavailable -> state.reason
+                is LightningEngineState.Stopped,
+                is LightningEngineState.Starting,
+                -> LightningUnavailableReason.NOT_STARTED
+            }
+        throw WalletError.LightningUnavailable(reason)
+    }
+
+    private suspend fun freshRate(currency: CurrencyCode): ExchangeRate {
+        repeat(RATE_ATTEMPTS) {
+            val rate = fetchRate(currency)
+            if (now() - rate.fetchedAtEpochMs <= MAX_RATE_AGE_MS) return rate
+        }
+        throw WalletError.RateUnavailable()
+    }
+
+    private suspend fun fetchRate(currency: CurrencyCode): ExchangeRate {
+        val rate =
+            try {
+                rateProvider.rate(currency)
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: WalletError.RateUnavailable) {
+                throw exception
+            } catch (exception: Exception) {
+                throw WalletError.RateUnavailable(exception)
+            }
+        if (rate.currency != currency || rate.btcPrice.signum() <= 0) throw WalletError.RateUnavailable()
+        return rate
+    }
+
+    private suspend fun expireLightningCharge(
+        chargeId: String,
+        expiresAtEpochMs: Long,
+    ) {
+        delay(expiresAtEpochMs - now())
+        monitors.remove(chargeId)
+        statuses[chargeId]?.update { if (it.isOpen()) ChargeStatus.Expired else it }
+    }
+
+    private fun onLightningEvent(event: LightningEvent) {
+        when (event) {
+            is LightningEvent.PaymentDetected ->
+                statusForInvoice(event.invoice)?.update {
+                    if (it is ChargeStatus.Pending) ChargeStatus.Detected(txid = null) else it
+                }
+            is LightningEvent.PaymentReceived -> {
+                val chargeId = chargeIdsByInvoice[event.invoice] ?: return
+                statuses[chargeId]?.update {
+                    if (it.isSettled()) it else ChargeStatus.Paid(event.paymentId, event.atEpochMs)
+                }
+                monitors.remove(chargeId)?.cancel()
+            }
+            is LightningEvent.PaymentSent,
+            is LightningEvent.PaymentSendFailed,
+            is LightningEvent.Synced,
+            -> Unit
+        }
+    }
+
+    private fun statusForInvoice(invoice: String): MutableStateFlow<ChargeStatus>? =
+        chargeIdsByInvoice[invoice]?.let { statuses[it] }
+
+    private fun ChargeStatus.isOpen(): Boolean = this is ChargeStatus.Pending || this is ChargeStatus.Detected
+
+    private fun ChargeStatus.isSettled(): Boolean = this is ChargeStatus.Paid || this is ChargeStatus.Confirmed
+
     private suspend fun createOnChainCharge(
         amountSats: Long,
         memo: String?,
+        fiatAmount: FiatAmount,
+        rate: ExchangeRate,
     ): Charge {
         if (!engine.hasWallet()) throw WalletError.NoWallet
 
@@ -123,7 +290,9 @@ class DefaultPaymentOrchestrator internal constructor(
                         address = address,
                         bip21Uri = Bip21.build(address, amountSats, memo),
                     ),
-                createdAtEpochMs = System.currentTimeMillis(),
+                createdAtEpochMs = now(),
+                fiatAmount = fiatAmount,
+                rate = rate,
             )
 
         charges[id] = charge
@@ -202,5 +371,8 @@ class DefaultPaymentOrchestrator internal constructor(
     private companion object {
         const val TAG = "PaymentOrchestrator"
         const val DEFAULT_POLL_INTERVAL_MS = 15_000L
+        const val INVOICE_EXPIRY_SECONDS = 600
+        const val MAX_RATE_AGE_MS = 5 * 60 * 1_000L
+        const val RATE_ATTEMPTS = 2
     }
 }

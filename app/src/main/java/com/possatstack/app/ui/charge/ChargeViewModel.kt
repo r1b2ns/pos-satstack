@@ -2,9 +2,16 @@ package com.possatstack.app.ui.charge
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.possatstack.app.wallet.payment.PaymentMethod
-import com.possatstack.app.wallet.payment.PaymentOrchestrator
+import com.possatstack.app.sales.SalesRepository
+import com.possatstack.app.store.StoreSettings
+import com.possatstack.app.wallet.rate.CurrencyCode
+import com.possatstack.app.wallet.rate.ExchangeRate
+import com.possatstack.app.wallet.rate.ExchangeRateProvider
+import com.possatstack.app.wallet.rate.FiatAmount
+import com.possatstack.app.wallet.rate.FiatConversion
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,82 +19,128 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/**
- * Keypad + "Charge" button state for the home screen.
- *
- * The amount is held as a digit string (not a Long) so the keypad can
- * append/drop digits in constant time and preserve leading edits. On
- * [createOnChainCharge] the amount is parsed into sats, validated, and
- * passed to the [PaymentOrchestrator].
- */
 @HiltViewModel
 class ChargeViewModel
     @Inject
     constructor(
-        private val orchestrator: PaymentOrchestrator,
+        private val chargeCreator: ChargeCreator,
+        private val rates: ExchangeRateProvider,
+        private val sales: SalesRepository,
+        settings: StoreSettings,
     ) : ViewModel() {
         data class State(
-            val amountInput: String = "0",
+            val amount: FiatAmount,
+            val memo: String = "",
+            val estimatedSats: Long? = null,
+            val todayTotal: FiatAmount? = null,
             val isCreating: Boolean = false,
-            val errorMessage: String? = null,
-        )
+            val problem: ChargeProblem? = null,
+        ) {
+            val canCharge: Boolean
+                get() = amount.minorUnits > 0 && !isCreating
+        }
 
-        private val _state = MutableStateFlow(State())
+        private val currency = settings.profile.value?.currency ?: CurrencyCode.BRL
+        private var rate: ExchangeRate? = null
+        private var rateJob: Job? = null
+        private var salesJob: Job? = null
+
+        private val _state = MutableStateFlow(State(amount = FiatAmount(0, currency)))
         val state: StateFlow<State> = _state.asStateFlow()
+
+        init {
+            viewModelScope.launch { sales.changes.collect { refresh() } }
+        }
+
+        fun refresh() {
+            refreshRate()
+            refreshSales()
+        }
 
         fun appendDigit(digit: Int) {
             require(digit in 0..9) { "digit must be 0..9" }
-            _state.update {
-                val next =
-                    if (it.amountInput == "0") digit.toString() else it.amountInput + digit
-                val parsed = next.toLongOrNull()
-                if (parsed != null && parsed <= MAX_SATS) {
-                    it.copy(amountInput = next)
-                } else {
-                    it
+            val next = state.value.amount.minorUnits * 10 + digit
+            if (next <= MAX_MINOR_UNITS) setAmount(next)
+        }
+
+        fun backspace() = setAmount(state.value.amount.minorUnits / 10)
+
+        fun clearAmount() = setAmount(0)
+
+        fun setMemo(memo: String) {
+            _state.update { it.copy(memo = memo.trim().take(MAX_MEMO_LENGTH)) }
+        }
+
+        fun createCharge(onCreated: (chargeId: String) -> Unit) {
+            val current = state.value
+            if (!current.canCharge) return
+            _state.update { it.copy(isCreating = true) }
+            viewModelScope.launch {
+                when (val result = chargeCreator.create(current.amount, current.memo.ifEmpty { null })) {
+                    is ChargeResult.Created -> {
+                        _state.update { State(amount = FiatAmount(0, currency), todayTotal = it.todayTotal) }
+                        onCreated(result.charge.id)
+                    }
+                    is ChargeResult.Failed ->
+                        _state.update { it.copy(isCreating = false, problem = result.problem) }
                 }
             }
         }
 
-        fun backspace() {
-            _state.update {
-                val next = if (it.amountInput.length > 1) it.amountInput.dropLast(1) else "0"
-                it.copy(amountInput = next)
-            }
+        fun dismissProblem() {
+            _state.update { it.copy(problem = null) }
         }
 
-        fun clearAmount() {
-            _state.update { it.copy(amountInput = "0") }
+        private fun setAmount(minorUnits: Long) {
+            if (state.value.isCreating) return
+            _state.update { it.copy(amount = FiatAmount(minorUnits, currency)).withEstimate() }
+            if (minorUnits > 0) refreshRate()
         }
 
-        /**
-         * Creates an on-chain charge via the orchestrator. Invokes
-         * [onCreated] with the new charge id so the caller can navigate
-         * to the details screen, then resets the keypad.
-         */
-        fun createOnChainCharge(onCreated: (chargeId: String) -> Unit) {
-            val amount = state.value.amountInput.toLongOrNull() ?: return
-            if (amount <= 0) return
-            viewModelScope.launch {
-                _state.update { it.copy(isCreating = true, errorMessage = null) }
-                runCatching { orchestrator.createCharge(PaymentMethod.OnChain, amount) }
-                    .onSuccess { charge ->
-                        _state.update { it.copy(isCreating = false, amountInput = "0") }
-                        onCreated(charge.id)
+        private fun refreshRate() {
+            if (rateJob?.isActive == true) return
+            rateJob =
+                viewModelScope.launch {
+                    ignoringFailures { rate = rates.rate(currency) }
+                    _state.update { it.withEstimate() }
+                }
+        }
+
+        private fun refreshSales() {
+            salesJob?.cancel()
+            salesJob =
+                viewModelScope.launch {
+                    ignoringFailures {
+                        val total = sales.today().total
+                        _state.update { it.copy(todayTotal = total) }
                     }
-                    .onFailure { exception ->
-                        _state.update {
-                            it.copy(isCreating = false, errorMessage = exception.message)
-                        }
-                    }
-            }
+                }
         }
 
-        fun clearError() {
-            _state.update { it.copy(errorMessage = null) }
+        private fun State.withEstimate(): State {
+            val currentRate = rate
+            return copy(
+                estimatedSats =
+                    if (currentRate == null || amount.minorUnits == 0L) {
+                        null
+                    } else {
+                        FiatConversion.toSats(amount, currentRate)
+                    },
+            )
+        }
+
+        private suspend fun ignoringFailures(block: suspend () -> Unit) {
+            try {
+                block()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                return
+            }
         }
 
         private companion object {
-            const val MAX_SATS: Long = 100_000_000L
+            const val MAX_MINOR_UNITS = 9_999_999L
+            const val MAX_MEMO_LENGTH = 100
         }
     }

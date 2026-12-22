@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -63,6 +63,8 @@ private const val QR_SIZE_PX = 512
 @Composable
 fun ChargeDetailsScreen(
     onDismiss: () -> Unit,
+    onPaid: (chargeId: String) -> Unit,
+    onRetried: (chargeId: String) -> Unit,
     viewModel: ChargeDetailsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -84,6 +86,23 @@ fun ChargeDetailsScreen(
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = onDismiss) { Text(stringResource(R.string.back)) }
             }
+            return@Box
+        }
+
+        val lightning = charge.payload as? ChargePayload.LightningInvoice
+        if (lightning != null) {
+            LightningChargeContent(
+                charge = charge,
+                bolt11 = lightning.bolt11,
+                state = state,
+                onCancel = {
+                    viewModel.cancel()
+                    onDismiss()
+                },
+                onDismiss = onDismiss,
+                onRetry = { viewModel.retry(onRetried) },
+                onPaid = { onPaid(charge.id) },
+            )
             return@Box
         }
 
@@ -116,8 +135,7 @@ fun ChargeDetailsScreen(
 
                     when (val payload = charge.payload) {
                         is ChargePayload.OnChainAddress -> OnChainPayloadCard(payload, state.network)
-                        is ChargePayload.LightningInvoice ->
-                            PlaceholderCard(stringResource(R.string.charge_details_ln_placeholder))
+                        is ChargePayload.LightningInvoice -> Unit
                         is ChargePayload.BearerSlot ->
                             PlaceholderCard(stringResource(R.string.charge_details_bearer_placeholder))
                     }
@@ -154,6 +172,7 @@ private fun BottomAction(
                 }
             }
             is ChargeStatus.Confirmed,
+            is ChargeStatus.Paid,
             is ChargeStatus.Cancelled,
             is ChargeStatus.Expired,
             is ChargeStatus.Failed,
@@ -212,6 +231,8 @@ private fun StatusBanner(
                 stringResource(R.string.charge_status_detected) to MaterialTheme.colorScheme.tertiaryContainer
             is ChargeStatus.Confirmed ->
                 stringResource(R.string.charge_status_confirmed) to MaterialTheme.colorScheme.primaryContainer
+            is ChargeStatus.Paid ->
+                stringResource(R.string.charge_status_paid) to MaterialTheme.colorScheme.primaryContainer
             is ChargeStatus.Cancelled ->
                 stringResource(R.string.charge_status_cancelled) to MaterialTheme.colorScheme.surfaceVariant
             is ChargeStatus.Expired ->

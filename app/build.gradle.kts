@@ -23,6 +23,8 @@ fun localOrEnv(
 
 val breezApiKey: String = localOrEnv("breez.apiKey", "BREEZ_API_KEY").orEmpty()
 val lightningNetwork: String = (localOrEnv("lightning.network", "LIGHTNING_NETWORK") ?: "regtest").lowercase()
+val debugApplicationIdSuffix: String =
+    localOrEnv("debug.applicationIdSuffix", "DEBUG_APPLICATION_ID_SUFFIX").orEmpty()
 val abiFilterList: List<String> =
     localOrEnv("abi.filters", "ABI_FILTERS")
         .orEmpty()
@@ -66,6 +68,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (debugApplicationIdSuffix.isNotEmpty()) applicationIdSuffix = debugApplicationIdSuffix
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -88,6 +93,11 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    sourceSets {
+        getByName("test").java.srcDir("src/sharedTest/java")
+        getByName("androidTest").java.srcDir("src/sharedTest/java")
     }
 
     testOptions {

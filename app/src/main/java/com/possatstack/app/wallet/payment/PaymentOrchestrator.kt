@@ -1,5 +1,6 @@
 package com.possatstack.app.wallet.payment
 
+import com.possatstack.app.wallet.rate.FiatAmount
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -25,7 +26,7 @@ interface PaymentOrchestrator {
      */
     suspend fun createCharge(
         method: PaymentMethod,
-        amountSats: Long,
+        amount: FiatAmount,
         memo: String? = null,
     ): Charge
 
@@ -51,4 +52,6 @@ interface PaymentOrchestrator {
 
     /** Retrieve the [Charge] record by id, or null if unknown/cancelled. */
     fun getCharge(chargeId: String): Charge?
+
+    fun expiredCharges(): List<Charge>
 }

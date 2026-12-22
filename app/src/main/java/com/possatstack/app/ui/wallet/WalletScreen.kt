@@ -62,6 +62,7 @@ fun WalletScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showCreateDialog by remember { mutableStateOf(false) }
+    var showImportDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.errorMessage) {
@@ -111,7 +112,9 @@ fun WalletScreen(
                 icon = Icons.Default.Download,
                 title = stringResource(R.string.wallet_import),
                 subtitle = stringResource(R.string.wallet_import_subtitle),
-                onClick = { onNavigate(AppDestination.WalletImport) },
+                onClick = {
+                    if (state.hasWallet) showImportDialog = true else onNavigate(AppDestination.WalletImport)
+                },
             )
 
             // ── Transactions ──────────────────────────────────────────────────
@@ -153,7 +156,7 @@ fun WalletScreen(
                 title = stringResource(R.string.wallet_seed_phrase),
                 subtitle = stringResource(R.string.wallet_seed_phrase_subtitle),
                 enabled = state.hasWallet,
-                onClick = { onNavigate(AppDestination.WalletSeedPhrase) },
+                onClick = { onNavigate(AppDestination.SeedPhraseWarning) },
             )
 
             // ── Danger zone ───────────────────────────────────────────────────
@@ -198,6 +201,17 @@ fun WalletScreen(
 
     // ── Dialogs ───────────────────────────────────────────────────────────────
 
+    if (state.isBlockedBySend) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissSendBlock,
+            title = { Text(stringResource(R.string.wallet_send_pending_title)) },
+            text = { Text(stringResource(R.string.wallet_send_pending_message)) },
+            confirmButton = {
+                TextButton(onClick = viewModel::dismissSendBlock) { Text(stringResource(R.string.got_it)) }
+            },
+        )
+    }
+
     if (showCreateDialog) {
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
@@ -211,6 +225,25 @@ fun WalletScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showCreateDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (showImportDialog) {
+        AlertDialog(
+            onDismissRequest = { showImportDialog = false },
+            title = { Text(stringResource(R.string.wallet_import_confirm_title)) },
+            text = { Text(stringResource(R.string.wallet_create_confirm_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showImportDialog = false
+                    onNavigate(AppDestination.WalletImport)
+                }) { Text(stringResource(R.string.confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showImportDialog = false }) {
                     Text(stringResource(R.string.cancel))
                 }
             },

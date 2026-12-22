@@ -1,6 +1,7 @@
 package com.possatstack.app.ui.wallet
 
 import com.possatstack.app.MainDispatcherRule
+import com.possatstack.app.store.FakeStoreSettings
 import com.possatstack.app.wallet.Balance
 import com.possatstack.app.wallet.BitcoinAddress
 import com.possatstack.app.wallet.FakeOnChainWalletEngine
@@ -8,7 +9,16 @@ import com.possatstack.app.wallet.SyncProgress
 import com.possatstack.app.wallet.WalletBackup
 import com.possatstack.app.wallet.WalletNetwork
 import com.possatstack.app.wallet.WalletTransaction
+import com.possatstack.app.wallet.lightning.FakeLightningEngine
+import com.possatstack.app.wallet.lightning.SendStatus
+import com.possatstack.app.wallet.payment.ChargeRecord
+import com.possatstack.app.wallet.payment.FakeChargeRecordStore
+import com.possatstack.app.wallet.send.FakeSendRecordStore
+import com.possatstack.app.wallet.send.fakeSendCoordinator
+import com.possatstack.app.wallet.send.sendRecord
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -24,8 +34,16 @@ class WalletViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private fun newViewModel(engine: FakeOnChainWalletEngine = FakeOnChainWalletEngine()): WalletViewModel =
-        WalletViewModel(engine)
+    private fun newViewModel(
+        engine: FakeOnChainWalletEngine = FakeOnChainWalletEngine(),
+        lightning: FakeLightningEngine = FakeLightningEngine(),
+    ): WalletViewModel = WalletViewModel(engine, lightning, settings, records, sends)
+
+    private val sendStore = FakeSendRecordStore()
+    private val sends = fakeSendCoordinator(store = sendStore)
+    private val settings = FakeStoreSettings(isBackupConfirmed = true)
+    private val records =
+        FakeChargeRecordStore().apply { records += ChargeRecord("ln", 1L, "BRL", "1", "fake", 0L, 0L) }
 
     @Test
     fun `init with no stored wallet sets hasWallet to false`() =
@@ -62,7 +80,26 @@ class WalletViewModelTest {
         }
 
     @Test
-    fun `init surfaces error when loadWallet fails`() =
+    fun `the app opens while the on-chain wallet is still loading`() =
+        runTest {
+            val loading = CompletableDeferred<Unit>()
+            val engine =
+                FakeOnChainWalletEngine().apply {
+                    hasWalletValue = true
+                    beforeLoad = { loading.await() }
+                }
+            val viewModel = newViewModel(engine)
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.isInitialized)
+            assertTrue(viewModel.state.value.hasWallet)
+
+            loading.complete(Unit)
+            advanceUntilIdle()
+            assertFalse(viewModel.state.value.isLoading)
+        }
+
+    @Test
+    fun `init surfaces error when loadWallet fails and does not send the user to onboarding`() =
         runTest {
             val engine =
                 FakeOnChainWalletEngine().apply {
@@ -74,7 +111,7 @@ class WalletViewModelTest {
             advanceUntilIdle()
 
             val state = viewModel.state.value
-            assertFalse(state.hasWallet)
+            assertTrue(state.hasWallet)
             assertFalse(state.isLoading)
             assertEquals("boom", state.errorMessage)
             assertEquals(0, engine.syncCount)
@@ -314,5 +351,177 @@ class WalletViewModelTest {
 
             viewModel.clearError()
             assertNull(viewModel.state.value.errorMessage)
+        }
+
+    @Test
+    fun `createWallet restarts lightning with the new seed`() =
+        runTest {
+            val lightning = FakeLightningEngine()
+            val viewModel = newViewModel(lightning = lightning)
+
+            viewModel.createWallet()
+            advanceUntilIdle()
+
+            assertEquals(listOf("wipe", "start"), lightning.lifecycleCalls)
+        }
+
+    @Test
+    fun `importWallet restarts lightning with the imported seed`() =
+        runTest {
+            val lightning = FakeLightningEngine()
+            val viewModel = newViewModel(lightning = lightning)
+
+            viewModel.importWallet("seed words")
+            advanceUntilIdle()
+
+            assertEquals(listOf("wipe", "start"), lightning.lifecycleCalls)
+        }
+
+    @Test
+    fun `failed createWallet leaves lightning alone`() =
+        runTest {
+            val engine =
+                FakeOnChainWalletEngine().apply {
+                    createWalletResult = Result.failure(IllegalStateException("nope"))
+                }
+            val lightning = FakeLightningEngine()
+            val viewModel = newViewModel(engine, lightning)
+
+            viewModel.createWallet()
+            advanceUntilIdle()
+
+            assertEquals(emptyList<String>(), lightning.lifecycleCalls)
+        }
+
+    @Test
+    fun `lightning failure does not break wallet creation`() =
+        runTest {
+            val lightning = FakeLightningEngine().apply { wipeFailure = IllegalStateException("disk") }
+            val viewModel = newViewModel(lightning = lightning)
+
+            viewModel.createWallet()
+            advanceUntilIdle()
+
+            assertTrue(viewModel.state.value.hasWallet)
+            assertNull(viewModel.state.value.errorMessage)
+        }
+
+    @Test
+    fun `createWallet reports success and asks for a new backup`() =
+        runTest {
+            val viewModel = newViewModel()
+            var isCreated = false
+            viewModel.createWallet { isCreated = true }
+            advanceUntilIdle()
+
+            assertTrue(isCreated)
+            assertFalse(settings.isBackupConfirmed.value)
+            assertTrue(records.records.isEmpty())
+        }
+
+    @Test
+    fun `importWallet reports success even when a wallet already exists`() =
+        runTest {
+            settings.setBackupConfirmed(false)
+            val viewModel = newViewModel(FakeOnChainWalletEngine().apply { hasWalletValue = true })
+            advanceUntilIdle()
+            var isImported = false
+            viewModel.importWallet("seed words") { isImported = true }
+            advanceUntilIdle()
+
+            assertTrue(isImported)
+            assertTrue(settings.isBackupConfirmed.value)
+            assertTrue(records.records.isEmpty())
+        }
+
+    @Test
+    fun `a failed import keeps the current records and reports nothing`() =
+        runTest {
+            val engine =
+                FakeOnChainWalletEngine().apply {
+                    importWalletResult = Result.failure(IllegalArgumentException("bad seed"))
+                }
+            val viewModel = newViewModel(engine)
+            viewModel.importWallet("invalid") { error("should not be called") }
+            advanceUntilIdle()
+
+            assertEquals(1, records.records.size)
+            assertTrue(settings.isBackupConfirmed.value)
+        }
+
+    @Test
+    fun `deleteWallet forgets the backup and the sales records`() =
+        runTest {
+            val viewModel = newViewModel()
+            viewModel.deleteWallet()
+            advanceUntilIdle()
+
+            assertFalse(settings.isBackupConfirmed.value)
+            assertTrue(records.records.isEmpty())
+        }
+
+    @Test
+    fun `deleteWallet does not wait for a sync that never ends`() =
+        runTest {
+            val engine =
+                FakeOnChainWalletEngine().apply {
+                    hasWalletValue = true
+                    beforeSync = { awaitCancellation() }
+                }
+            val viewModel = newViewModel(engine)
+            advanceUntilIdle()
+            viewModel.deleteWallet()
+            advanceUntilIdle()
+
+            assertEquals(WalletViewModel.State(isInitialized = true), viewModel.state.value)
+            assertEquals(1, engine.deleteWalletCount)
+        }
+
+    @Test
+    fun `deleteWallet wipes lightning and does not start it again`() =
+        runTest {
+            val lightning = FakeLightningEngine()
+            val viewModel = newViewModel(lightning = lightning)
+
+            viewModel.deleteWallet()
+            advanceUntilIdle()
+
+            assertEquals(listOf("wipe"), lightning.lifecycleCalls)
+        }
+
+    @Test
+    fun `a payment in progress keeps the wallet from being deleted or replaced`() =
+        runTest {
+            sendStore.records += sendRecord("a", SendStatus.PENDING)
+            val engine = FakeOnChainWalletEngine().apply { hasWalletValue = true }
+            val lightning = FakeLightningEngine()
+            val viewModel = newViewModel(engine, lightning)
+            advanceUntilIdle()
+
+            viewModel.deleteWallet()
+            viewModel.createWallet()
+            viewModel.importWallet("word ".repeat(12))
+            advanceUntilIdle()
+
+            assertTrue(viewModel.state.value.isBlockedBySend)
+            assertTrue(viewModel.state.value.hasWallet)
+            assertTrue(lightning.lifecycleCalls.isEmpty())
+            assertEquals(0, engine.createWalletCount)
+            assertEquals(1, sendStore.records.size)
+
+            viewModel.dismissSendBlock()
+            assertFalse(viewModel.state.value.isBlockedBySend)
+        }
+
+    @Test
+    fun `deleting the wallet forgets finished sends`() =
+        runTest {
+            sendStore.records += sendRecord("a", SendStatus.SENT)
+            val viewModel = newViewModel(FakeOnChainWalletEngine().apply { hasWalletValue = true })
+            advanceUntilIdle()
+            viewModel.deleteWallet()
+            advanceUntilIdle()
+            assertTrue(sendStore.records.isEmpty())
+            assertFalse(viewModel.state.value.hasWallet)
         }
 }

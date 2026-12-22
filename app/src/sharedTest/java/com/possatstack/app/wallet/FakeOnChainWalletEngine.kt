@@ -10,6 +10,8 @@ class FakeOnChainWalletEngine : OnChainWalletEngine {
     var hasWalletValue: Boolean = false
     var network: WalletNetwork? = WalletNetwork.SIGNET
 
+    var beforeSync: suspend () -> Unit = {}
+    var beforeLoad: suspend () -> Unit = {}
     var loadWalletResult: Result<Unit> = Result.success(Unit)
     var createWalletResult: Result<Unit> = Result.success(Unit)
     var importWalletResult: Result<Unit> = Result.success(Unit)
@@ -57,6 +59,7 @@ class FakeOnChainWalletEngine : OnChainWalletEngine {
 
     override suspend fun loadWallet() {
         loadWalletCount++
+        beforeLoad()
         loadWalletResult.getOrThrow()
         hasWalletValue = true
     }
@@ -138,6 +141,7 @@ class FakeOnChainWalletEngine : OnChainWalletEngine {
     override suspend fun sync(onProgress: (SyncProgress) -> Unit) {
         syncCount++
         syncProgressReporter = onProgress
+        beforeSync()
         syncResult.getOrThrow()
     }
 

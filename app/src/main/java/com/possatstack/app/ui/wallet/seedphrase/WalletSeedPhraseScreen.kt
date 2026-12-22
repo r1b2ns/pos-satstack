@@ -1,5 +1,7 @@
 package com.possatstack.app.ui.wallet.seedphrase
 
+import android.app.Activity
+import android.view.WindowManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -76,6 +79,12 @@ fun WalletSeedPhraseScreen(
     }
     DisposableEffect(Unit) {
         onDispose { viewModel.clearMnemonicFromState() }
+    }
+
+    val window = (LocalContext.current as? Activity)?.window
+    DisposableEffect(window) {
+        window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
     }
 
     val mnemonic = state.mnemonic
@@ -123,7 +132,7 @@ fun WalletSeedPhraseScreen(
         if (onContinue != null) {
             Spacer(Modifier.height(16.dp))
             ConfirmAndContinue(
-                checked = hasBackedUp,
+                checked = hasBackedUp && words.isNotEmpty(),
                 onCheckedChange = { hasBackedUp = it },
                 onContinue = onContinue,
             )
@@ -318,7 +327,7 @@ private fun ConfirmAndContinue(
         }
         Spacer(Modifier.height(8.dp))
         PrimaryButton(
-            label = stringResource(R.string.welcome_continue),
+            label = stringResource(R.string.done),
             enabled = checked,
             onClick = onContinue,
         )

@@ -2,6 +2,8 @@ package com.possatstack.app.wallet.payment
 
 import com.possatstack.app.wallet.BitcoinAddress
 import com.possatstack.app.wallet.Txid
+import com.possatstack.app.wallet.rate.ExchangeRate
+import com.possatstack.app.wallet.rate.FiatAmount
 
 /**
  * A single charge created by the merchant. Immutable once generated.
@@ -14,6 +16,9 @@ data class Charge(
     val memo: String?,
     val payload: ChargePayload,
     val createdAtEpochMs: Long,
+    val fiatAmount: FiatAmount? = null,
+    val rate: ExchangeRate? = null,
+    val expiresAtEpochMs: Long? = null,
 )
 
 /**
@@ -54,6 +59,8 @@ sealed interface ChargeStatus {
     data class Detected(val txid: Txid?) : ChargeStatus
 
     data class Confirmed(val txid: Txid?, val blockHeight: Long?) : ChargeStatus
+
+    data class Paid(val paymentId: String, val atEpochMs: Long) : ChargeStatus
 
     data object Cancelled : ChargeStatus
 

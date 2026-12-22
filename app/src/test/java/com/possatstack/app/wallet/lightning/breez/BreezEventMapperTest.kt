@@ -1,0 +1,78 @@
+package com.possatstack.app.wallet.lightning.breez
+
+import breez_sdk_spark.PaymentDetails
+import breez_sdk_spark.PaymentType
+import breez_sdk_spark.SdkEvent
+import com.possatstack.app.wallet.lightning.LightningEvent
+import com.possatstack.app.wallet.lightning.LightningPayment
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class BreezEventMapperTest {
+    @Test
+    fun `pending receive becomes detected`() {
+        assertEquals(
+            LightningEvent.PaymentDetected("lnbcrt1"),
+            BreezEventMapper.toLightningEvent(SdkEvent.PaymentPending(breezPayment())),
+        )
+    }
+
+    @Test
+    fun `succeeded receive becomes received with time in milliseconds`() {
+        assertEquals(
+            LightningEvent.PaymentReceived("payment-1", "lnbcrt1", 893L, 1_700_000_000_000L),
+            BreezEventMapper.toLightningEvent(SdkEvent.PaymentSucceeded(breezPayment())),
+        )
+    }
+
+    @Test
+    fun `synced becomes synced`() {
+        assertEquals(LightningEvent.Synced, BreezEventMapper.toLightningEvent(SdkEvent.Synced))
+    }
+
+    @Test
+    fun `failed receives, on-chain and detail-less payments are ignored`() {
+        val ignored =
+            listOf(
+                SdkEvent.PaymentPending(breezPayment(type = PaymentType.SEND)),
+                SdkEvent.PaymentFailed(breezPayment()),
+                SdkEvent.PaymentSucceeded(breezPayment(details = null)),
+                SdkEvent.PaymentSucceeded(breezPayment(details = PaymentDetails.Withdraw("txid", 0u, "bcrt1q"))),
+                SdkEvent.UnilateralExitStateChanged,
+            )
+        ignored.forEach { assertNull(it.toString(), BreezEventMapper.toLightningEvent(it)) }
+    }
+
+    @Test
+    fun `finished sends never look like a sale`() {
+        val payment = breezPayment(id = "send-1", type = PaymentType.SEND, fees = 5L)
+        assertEquals(
+            LightningEvent.PaymentSent("send-1", 5L),
+            BreezEventMapper.toLightningEvent(SdkEvent.PaymentSucceeded(payment)),
+        )
+        assertEquals(
+            LightningEvent.PaymentSendFailed("send-1"),
+            BreezEventMapper.toLightningEvent(SdkEvent.PaymentFailed(payment)),
+        )
+        val withoutDetails = breezPayment(id = "send-2", type = PaymentType.SEND, details = null)
+        assertEquals(
+            LightningEvent.PaymentSent("send-2", 0L),
+            BreezEventMapper.toLightningEvent(SdkEvent.PaymentSucceeded(withoutDetails)),
+        )
+    }
+
+    @Test
+    fun `payment history keeps lightning receipts only`() {
+        assertEquals(
+            LightningPayment("payment-1", "lnbcrt1", 893L, "coffee", 1_700_000_000_000L),
+            BreezEventMapper.toLightningPayment(breezPayment()),
+        )
+        val emptyMemo = breezPayment(details = lightningDetails(description = ""))
+        val withoutMemo = BreezEventMapper.toLightningPayment(emptyMemo)
+        assertEquals("payment-1", withoutMemo?.id)
+        assertNull(withoutMemo?.memo)
+        assertNull(BreezEventMapper.toLightningPayment(breezPayment(type = PaymentType.SEND)))
+        assertNull(BreezEventMapper.toLightningPayment(breezPayment(details = null)))
+    }
+}
