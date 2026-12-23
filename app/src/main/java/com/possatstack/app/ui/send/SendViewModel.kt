@@ -128,11 +128,16 @@ class SendViewModel internal constructor(
             get() = !isWorking && review != null && review.missingSats == 0L
     }
 
-    private val currency = settings.profile.value?.currency ?: CurrencyCode.BRL
     private var input = ""
     private var saleId: String? = route.refundOf
 
-    private val _state = MutableStateFlow(State(currency = currency, isRefund = route.refundOf != null))
+    private val _state =
+        MutableStateFlow(
+            State(
+                currency = settings.profile.value?.currency ?: CurrencyCode.DEFAULT,
+                isRefund = route.refundOf != null,
+            ),
+        )
     val state: StateFlow<State> = _state.asStateFlow()
 
     init {
@@ -163,7 +168,7 @@ class SendViewModel internal constructor(
         val current = state.value
         val target = current.target ?: return
         val sats = current.entrySats ?: return
-        val fiat = if (current.isEntryInSats) null else FiatAmount(current.entry, currency)
+        val fiat = if (current.isEntryInSats) null else FiatAmount(current.entry, current.currency)
         work { review(target, sats, isWholeBalance = false, enteredFiat = fiat) }
     }
 
@@ -221,9 +226,10 @@ class SendViewModel internal constructor(
 
     private suspend fun loadRefund(id: String) {
         val limit = sales.sale(id)?.refundable ?: throw RefundTooHigh()
-        val rate = rateOrNull() ?: throw WalletError.RateUnavailable()
+        val rate = rateOrNull(limit.currency) ?: throw WalletError.RateUnavailable()
         _state.update {
             it.copy(
+                currency = limit.currency,
                 isRefund = true,
                 refundLimit = limit,
                 refundLimitSats = FiatConversion.toSats(limit, rate),
@@ -331,7 +337,7 @@ class SendViewModel internal constructor(
         }
     }
 
-    private suspend fun rateOrNull(currency: CurrencyCode = this.currency): ExchangeRate? =
+    private suspend fun rateOrNull(currency: CurrencyCode = state.value.currency): ExchangeRate? =
         try {
             rates.rate(currency)
         } catch (exception: CancellationException) {

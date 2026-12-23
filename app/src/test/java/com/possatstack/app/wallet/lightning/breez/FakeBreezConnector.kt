@@ -142,7 +142,7 @@ internal class FakeBreezSession : BreezSession {
 
     override suspend fun sent(limit: Int): List<Payment> = payments
 
-    override suspend fun fiatRates(): List<Rate> = listOf(Rate("BRL", 560_000.0))
+    override suspend fun fiatRates(): List<Rate> = listOf(Rate("USD", 100_000.0))
 
     var tokens: BigInteger = BigInteger.ZERO
     var label: String? = null

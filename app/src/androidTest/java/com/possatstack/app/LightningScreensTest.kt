@@ -51,7 +51,7 @@ class LightningScreensTest {
     private val engine = FakeLightningEngine()
     private val rates = FakeExchangeRateProvider()
     private val records = FakeChargeRecordStore()
-    private val settings = FakeStoreSettings(StoreProfile("Padaria", CurrencyCode.BRL))
+    private val settings = FakeStoreSettings(StoreProfile("Padaria", CurrencyCode.USD))
     private val orchestrator =
         DefaultPaymentOrchestrator(
             lightningEngine = engine,
@@ -129,9 +129,9 @@ class LightningScreensTest {
         }
     }
 
-    private fun typeFiveReais() {
+    private fun typeFiveDollars() {
         listOf("5", "0", "0").forEach { compose.onNodeWithText(it).performClick() }
-        compose.onNodeWithText(string(R.string.charge_amount, "R$ 5,00")).performClick()
+        compose.onNodeWithText(string(R.string.charge_amount, "US$ 5,00")).performClick()
     }
 
     private fun pay(id: String) =
@@ -147,9 +147,9 @@ class LightningScreensTest {
     fun chargeIsPaidAndListed() {
         showApp()
         compose.onNodeWithText(string(R.string.charge)).assertIsNotEnabled()
-        typeFiveReais()
+        typeFiveDollars()
         waitFor(string(R.string.waiting_for_customer))
-        compose.onNodeWithText("R$ 5,00").assertIsDisplayed()
+        compose.onNodeWithText("US$ 5,00").assertIsDisplayed()
 
         pay((screen as Screen.Payment).id)
         waitFor(string(R.string.charge_status_paid))
@@ -157,7 +157,7 @@ class LightningScreensTest {
 
         compose.onNodeWithText(string(R.string.new_charge)).performClick()
         waitFor(string(R.string.charge_enter_amount))
-        waitFor("R$ 5,00")
+        waitFor("US$ 5,00")
         compose.onNodeWithText(string(R.string.sales_today)).performClick()
         waitFor(string(R.string.sale_title))
     }
@@ -166,7 +166,7 @@ class LightningScreensTest {
     fun expiredChargeIsCreatedAgain() {
         engine.expiryOverrideMs = 1_500L
         showApp()
-        typeFiveReais()
+        typeFiveDollars()
         waitFor(string(R.string.expired_title))
         val expiredId = (screen as Screen.Payment).id
 
@@ -180,12 +180,12 @@ class LightningScreensTest {
     fun offlineKeepsTheAmountAndRetries() {
         engine.callFailure = WalletError.LightningUnavailable(LightningUnavailableReason.NO_NETWORK)
         showApp()
-        typeFiveReais()
+        typeFiveDollars()
         waitFor(string(R.string.problem_network_title))
 
         compose.onNodeWithText(string(R.string.back_to_keypad)).performClick()
-        waitFor("R$ 5,00")
-        compose.onNodeWithText(string(R.string.charge_amount, "R$ 5,00")).performClick()
+        waitFor("US$ 5,00")
+        compose.onNodeWithText(string(R.string.charge_amount, "US$ 5,00")).performClick()
         waitFor(string(R.string.problem_network_title))
 
         engine.callFailure = null

@@ -1,7 +1,6 @@
 package com.possatstack.app.ui.payout
 
 import com.possatstack.app.MainDispatcherRule
-import com.possatstack.app.store.FakeStoreSettings
 import com.possatstack.app.wallet.WalletError
 import com.possatstack.app.wallet.dollar.DollarAmount
 import com.possatstack.app.wallet.dollar.FakeStablecoinConnector
@@ -15,9 +14,7 @@ import com.possatstack.app.wallet.payout.PayoutSource
 import com.possatstack.app.wallet.payout.PayoutStatus
 import com.possatstack.app.wallet.payout.fakePayoutCoordinator
 import com.possatstack.app.wallet.payout.payoutRecord
-import com.possatstack.app.wallet.rate.CurrencyCode
 import com.possatstack.app.wallet.rate.FakeExchangeRateProvider
-import com.possatstack.app.wallet.rate.FiatAmount
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -46,8 +43,7 @@ class PayoutViewModelTest {
         connector.routes["0xabc"] = listOf(polygon, tron)
     }
 
-    private fun viewModel() =
-        PayoutViewModel(connector, payouts, dollars, engine, FakeExchangeRateProvider(), FakeStoreSettings())
+    private fun viewModel() = PayoutViewModel(connector, payouts, dollars, engine, FakeExchangeRateProvider())
 
     private fun PayoutViewModel.type(digits: String) = digits.forEach { appendDigit(it.digitToInt()) }
 
@@ -69,7 +65,6 @@ class PayoutViewModelTest {
             val quote = requireNotNull(viewModel.state.value.quote)
             assertEquals(3_000_000L, quote.amountIn)
             assertEquals(PayoutSource.DOLLARS, quote.source)
-            assertEquals(FiatAmount(1_658L, CurrencyCode.BRL), viewModel.state.value.receivesFiat)
             assertTrue(connector.payCalls.isEmpty())
             viewModel.confirm { started += it }
             viewModel.confirm { started += it }

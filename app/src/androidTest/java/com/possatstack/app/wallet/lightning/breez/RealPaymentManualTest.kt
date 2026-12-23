@@ -67,7 +67,7 @@ class RealPaymentManualTest {
             val charge =
                 orchestrator.createCharge(
                     PaymentMethod.Lightning,
-                    FiatAmount(requireNotNull(cents), CurrencyCode.BRL),
+                    FiatAmount(requireNotNull(cents), CurrencyCode.USD),
                     "pos-satstack",
                 )
             Log.i(TAG, "balance before $balanceBefore")

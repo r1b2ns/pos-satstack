@@ -62,7 +62,7 @@ class SendViewModelTest {
     private fun viewModel(route: AppDestination.Send = AppDestination.Send()) =
         SendViewModel(coordinator, engine, rates, sales, connector, FakeStoreSettings(), route)
 
-    private fun brl(cents: Long) = FiatAmount(cents, CurrencyCode.BRL)
+    private fun usd(cents: Long) = FiatAmount(cents, CurrencyCode.USD)
 
     private fun SendViewModel.type(digits: String) = digits.forEach { appendDigit(it.digitToInt()) }
 
@@ -75,14 +75,14 @@ class SendViewModelTest {
             val state = viewModel.state.value
             val review = requireNotNull(state.review)
             assertEquals(SendStep.REVIEW, state.step)
-            assertEquals(brl(56), review.amountFiat)
+            assertEquals(usd(10), review.amountFiat)
             assertEquals(103L, review.quote.totalSats)
             assertEquals(897L, review.balanceAfterSats)
             assertTrue(state.canSend)
         }
 
     @Test
-    fun `confirming sends once and keeps the value in reais`() =
+    fun `confirming sends once and keeps the value in dollars`() =
         runTest {
             val viewModel = viewModel()
             viewModel.onRead("fixed")
@@ -92,7 +92,7 @@ class SendViewModelTest {
             advanceUntilIdle()
             assertEquals(listOf("send-1"), started)
             assertEquals(1, engine.sendCalls.size)
-            assertEquals(brl(56), store.records.single().fiatAmount)
+            assertEquals(usd(10), store.records.single().fiatAmount)
             assertEquals("fixed", store.records.single().input)
         }
 
@@ -104,14 +104,14 @@ class SendViewModelTest {
             advanceUntilIdle()
             assertEquals(SendStep.AMOUNT, viewModel.state.value.step)
             assertFalse(viewModel.state.value.canContinue)
-            viewModel.type("112")
+            viewModel.type("20")
             viewModel.continueWithAmount()
             advanceUntilIdle()
             assertEquals(200L, viewModel.state.value.review?.quote?.amountSats)
-            assertEquals(brl(112), viewModel.state.value.review?.amountFiat)
+            assertEquals(usd(20), viewModel.state.value.review?.amountFiat)
             viewModel.back()
             assertEquals(SendStep.AMOUNT, viewModel.state.value.step)
-            assertEquals(112L, viewModel.state.value.entry)
+            assertEquals(20L, viewModel.state.value.entry)
             viewModel.back()
             assertEquals(SendStep.READ, viewModel.state.value.step)
         }
@@ -202,17 +202,17 @@ class SendViewModelTest {
         }
 
     private suspend fun recordSale(cents: Long) =
-        charges.save(ChargeRecord("ln-sale", cents, "BRL", "560000", "fake", 0L, 0L))
+        charges.save(ChargeRecord("ln-sale", cents, "USD", "100000", "fake", 0L, 0L))
 
     @Test
     fun `a refund starts with what is left and uses the rate of today`() =
         runTest {
             recordSale(560L)
             store.records += sendRecord("before", SendStatus.SENT, minorUnits = 60L, refundOf = "sale")
-            rates.btcPrice = java.math.BigDecimal("1000000")
+            rates.dollarPrice = java.math.BigDecimal("1000000")
             val viewModel = viewModel(AppDestination.Send(refundOf = "sale"))
             advanceUntilIdle()
-            assertEquals(brl(500), viewModel.state.value.refundLimit)
+            assertEquals(usd(500), viewModel.state.value.refundLimit)
             assertEquals(500L, viewModel.state.value.refundLimitSats)
             viewModel.onRead("open")
             advanceUntilIdle()
@@ -227,15 +227,33 @@ class SendViewModelTest {
             val refund = store.records.last()
             assertEquals("sale", refund.refundOf)
             assertEquals(500L, refund.amountSats)
-            assertEquals(brl(500), refund.fiatAmount)
+            assertEquals(usd(500), refund.fiatAmount)
             assertNull(sales.sale("sale")?.refundable)
+        }
+
+    @Test
+    fun `a sale charged in another currency is refunded in that currency`() =
+        runTest {
+            charges.save(ChargeRecord("ln-sale", 560L, "BRL", "560000", "fake", 0L, 0L))
+            val viewModel = viewModel(AppDestination.Send(refundOf = "sale"))
+            advanceUntilIdle()
+            assertEquals(FiatAmount(560L, CurrencyCode.BRL), viewModel.state.value.refundLimit)
+            assertEquals(1_000L, viewModel.state.value.refundLimitSats)
+            viewModel.onRead("open")
+            advanceUntilIdle()
+            viewModel.backspace()
+            viewModel.continueWithAmount()
+            advanceUntilIdle()
+            val review = requireNotNull(viewModel.state.value.review)
+            assertEquals(FiatAmount(56L, CurrencyCode.BRL), review.amountFiat)
+            assertEquals(100L, review.quote.amountSats)
         }
 
     @Test
     fun `a refund refuses an invoice above the sale and needs a rate`() =
         runTest {
-            recordSale(56L)
-            engine.targets["high"] = fixed.copy(amountSats = 110L)
+            recordSale(10L)
+            engine.targets["high"] = fixed.copy(amountSats = 130L)
             val viewModel = viewModel(AppDestination.Send(refundOf = "sale"))
             advanceUntilIdle()
             viewModel.onRead("high")

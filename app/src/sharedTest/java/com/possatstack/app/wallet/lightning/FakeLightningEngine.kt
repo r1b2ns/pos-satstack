@@ -47,6 +47,7 @@ class FakeLightningEngine(
     val sendStates = mutableMapOf<String, SendState>()
     var sent = listOf<SentPayment>()
     var sendFeeSats = 3L
+    var convertedSats = 0L
     var dollarCost: DollarAmount? = null
     var findFailure: Exception? = null
     var onSend: suspend (id: String) -> SendState = { SendState(SendStatus.SENT, sendFeeSats) }
@@ -95,7 +96,7 @@ class FakeLightningEngine(
 
     override suspend fun balanceSats(): Long {
         callFailure?.let { throw it }
-        return received.sumOf { it.amountSats }
+        return received.sumOf { it.amountSats } - convertedSats
     }
 
     override suspend fun receivedSince(epochMs: Long): List<LightningPayment> {

@@ -56,7 +56,7 @@ fun StoreSetupScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
-                value = stringResource(R.string.store_currency_brl),
+                value = stringResource(R.string.store_currency_usd),
                 onValueChange = {},
                 readOnly = true,
                 enabled = false,

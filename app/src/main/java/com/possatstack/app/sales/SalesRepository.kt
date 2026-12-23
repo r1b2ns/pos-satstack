@@ -210,7 +210,7 @@ class SalesRepository internal constructor(
             null
         }
 
-    private fun currency(): CurrencyCode = settings.profile.value?.currency ?: CurrencyCode.BRL
+    private fun currency(): CurrencyCode = settings.profile.value?.currency ?: CurrencyCode.DEFAULT
 
     private fun startOfDay(): Long {
         val zoneId = zone()

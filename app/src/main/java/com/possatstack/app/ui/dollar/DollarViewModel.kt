@@ -50,7 +50,6 @@ class DollarViewModel
             val isWorking: Boolean = false,
             val problem: DollarProblem? = null,
             val dollars: DollarAmount = DollarAmount.ZERO,
-            val dollarsFiat: FiatAmount? = null,
             val waitingSats: Long = 0,
             val minimumSats: Long = 0,
             val minimumFiat: FiatAmount? = null,
@@ -131,17 +130,10 @@ class DollarViewModel
             val activation = if (connector.state.value.isOn) null else connector.quoteActivation()
             val minimumSats = activation?.minimumSats ?: connector.minimums().sats
             val waitingSats = activation?.balanceSats ?: engine.balanceSats()
-            val rate = rateOrNull(settings.profile.value?.currency ?: CurrencyCode.BRL)
-            val dollarRate = rateOrNull(CurrencyCode.USD)
+            val rate = rateOrNull(settings.profile.value?.currency ?: CurrencyCode.DEFAULT)
             _state.update {
                 it.copy(
                     dollars = dollars,
-                    dollarsFiat =
-                        if (rate == null || dollarRate == null) {
-                            null
-                        } else {
-                            FiatConversion.toFiat(dollars, dollarRate, rate)
-                        },
                     waitingSats = waitingSats,
                     minimumSats = minimumSats,
                     minimumFiat = rate?.let { current -> FiatConversion.toFiat(minimumSats, current) },

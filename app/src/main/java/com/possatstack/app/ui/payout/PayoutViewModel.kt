@@ -2,7 +2,6 @@ package com.possatstack.app.ui.payout
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.possatstack.app.store.StoreSettings
 import com.possatstack.app.util.AppLogger
 import com.possatstack.app.wallet.WalletError
 import com.possatstack.app.wallet.dollar.DollarAmount
@@ -63,7 +62,6 @@ class PayoutViewModel
         private val dollars: StablecoinConnector,
         private val engine: LightningEngine,
         private val rates: ExchangeRateProvider,
-        private val settings: StoreSettings,
     ) : ViewModel() {
         data class State(
             val step: PayoutStep = PayoutStep.ADDRESS,
@@ -75,7 +73,6 @@ class PayoutViewModel
             val funds: PayoutFunds? = null,
             val entryCents: Long = 0,
             val quote: PayoutQuote? = null,
-            val receivesFiat: FiatAmount? = null,
         ) {
             val entry: DollarAmount
                 get() = DollarAmount.ofCents(entryCents)
@@ -186,11 +183,7 @@ class PayoutViewModel
             val quote = connector.quote(current.address, route, funds.source, amount)
             amountIn = amount
             _state.update {
-                it.copy(
-                    step = PayoutStep.REVIEW,
-                    quote = quote,
-                    receivesFiat = fiatOf(quote.receives, funds.dollarRate),
-                )
+                it.copy(step = PayoutStep.REVIEW, quote = quote)
             }
         }
 
@@ -204,14 +197,6 @@ class PayoutViewModel
             val value = DollarAmount.ofCents(FiatConversion.toFiat(sats, price).minorUnits)
             if (value < SMALLEST) throw WalletError.InsufficientFunds
             return PayoutFunds(PayoutSource.BITCOIN, value, sats, price)
-        }
-
-        private suspend fun fiatOf(
-            amount: DollarAmount,
-            dollarRate: ExchangeRate?,
-        ): FiatAmount? {
-            val rate = rateOrNull(settings.profile.value?.currency ?: CurrencyCode.BRL) ?: return null
-            return dollarRate?.let { FiatConversion.toFiat(amount, it, rate) }
         }
 
         private fun setEntry(cents: Long) {

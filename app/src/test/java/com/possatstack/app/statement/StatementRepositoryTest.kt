@@ -19,8 +19,6 @@ import com.possatstack.app.wallet.payment.FakeChargeRecordStore
 import com.possatstack.app.wallet.payout.FakePayoutRecordStore
 import com.possatstack.app.wallet.payout.PayoutStatus
 import com.possatstack.app.wallet.payout.payoutRecord
-import com.possatstack.app.wallet.rate.CurrencyCode
-import com.possatstack.app.wallet.rate.FiatAmount
 import com.possatstack.app.wallet.send.FakeSendRecordStore
 import com.possatstack.app.wallet.send.sendRecord
 import kotlinx.coroutines.test.runTest
@@ -39,12 +37,10 @@ class StatementRepositoryTest {
     private val repository =
         fakeStatementRepository(history, engine, dollars, charges, sends, payouts, now = { NOW })
 
-    private fun brl(cents: Long) = FiatAmount(cents, CurrencyCode.BRL)
-
     private suspend fun charge(
         id: String,
         cents: Long,
-    ) = charges.save(ChargeRecord("lnbc-$id", cents, "BRL", "560000", "fake", NOW, NOW))
+    ) = charges.save(ChargeRecord("lnbc-$id", cents, "USD", "100000", "fake", NOW, NOW))
 
     private suspend fun all() = repository.load(StatementPeriod.ALL)
 
@@ -58,7 +54,7 @@ class StatementRepositoryTest {
             history.movements +=
                 movement("c", MovementKind.CONVERSION, micros(900_000L), conversion = conversion)
             val statement = all()
-            assertEquals(StatementTotal(brl(600L), sats = 200L), statement.received)
+            assertEquals(StatementTotal(DollarAmount.ofCents(600L), sats = 200L), statement.received)
             assertTrue(statement.sent.isEmpty)
             assertEquals(StatementTotal(sats = 6L), statement.costs)
             assertEquals(
@@ -68,7 +64,18 @@ class StatementRepositoryTest {
         }
 
     @Test
-    fun `a send from dollars appears once with the value in reais`() =
+    fun `sales and dollars received are one sum and a sale charged in reais counts in sats`() =
+        runTest {
+            charge("a", 600L)
+            charges.save(ChargeRecord("lnbc-old", 560L, "BRL", "560000", "fake", NOW, NOW))
+            history.movements += movement("a", amount = sats(6_000L))
+            history.movements += movement("old", amount = sats(1_000L))
+            history.movements += movement("d", MovementKind.SPARK_RECEIVED, micros(1_250_000L))
+            assertEquals(StatementTotal(DollarAmount.ofCents(725L), sats = 1_000L), all().received)
+        }
+
+    @Test
+    fun `a send from dollars appears once with the value in dollars`() =
         runTest {
             val record = sendRecord("record", SendStatus.SENT, "lnbc-x", minorUnits = 1_000L)
             sends.records += record.copy(dollarMicros = 1L)
@@ -76,7 +83,7 @@ class StatementRepositoryTest {
             val statement = all()
             val entry = statement.entries.single()
             assertEquals("record", entry.sendId)
-            assertEquals(StatementTotal(brl(1_000L)), statement.sent)
+            assertEquals(StatementTotal(DollarAmount.ofCents(1_000L)), statement.sent)
             assertEquals(StatementTotal(sats = 4L), statement.costs)
         }
 

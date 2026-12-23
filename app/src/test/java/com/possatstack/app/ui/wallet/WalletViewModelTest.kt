@@ -48,7 +48,7 @@ class WalletViewModelTest {
     private val autoPayouts = fakeAutoPayouts(payouts = payouts, sends = sends, store = rules)
     private val settings = FakeStoreSettings(isBackupConfirmed = true)
     private val records =
-        FakeChargeRecordStore().apply { records += ChargeRecord("ln", 1L, "BRL", "1", "fake", 0L, 0L) }
+        FakeChargeRecordStore().apply { records += ChargeRecord("ln", 1L, "USD", "1", "fake", 0L, 0L) }
 
     private fun assertOnChainIsIdle(engine: FakeOnChainWalletEngine) {
         assertEquals(0, engine.loadWalletCount)

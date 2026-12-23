@@ -204,7 +204,6 @@ private fun OnContent(
             ) {
                 Text(text = stringResource(R.string.dollar_kept), fontSize = 14.sp, color = PosMuted)
                 Text(text = dollarText(state.dollars), fontSize = 34.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                state.dollarsFiat?.let { Text(text = fiatText(it), fontSize = 15.sp, color = PosMuted) }
             }
         }
         PosCard {

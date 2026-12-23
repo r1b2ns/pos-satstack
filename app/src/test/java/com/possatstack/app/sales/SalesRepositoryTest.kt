@@ -50,7 +50,7 @@ class SalesRepositoryTest {
             zone = { ZoneId.of("America/Sao_Paulo") },
         )
 
-    private fun brl(cents: Long) = FiatAmount(cents, CurrencyCode.BRL)
+    private fun usd(cents: Long) = FiatAmount(cents, CurrencyCode.USD)
 
     private fun receive(
         id: String,
@@ -62,18 +62,18 @@ class SalesRepositoryTest {
     private suspend fun record(
         id: String,
         cents: Long,
-    ) = records.save(ChargeRecord("ln-$id", cents, "BRL", "560000", "fake", NOW, NOW))
+    ) = records.save(ChargeRecord("ln-$id", cents, "USD", "100000", "fake", NOW, NOW))
 
     @Test
     fun `a sale keeps the value charged even when the rate changes`() =
         runTest {
             receive("a", memo = "Coffee")
             record("a", 500L)
-            rates.btcPrice = BigDecimal("100000")
+            rates.dollarPrice = BigDecimal("120000")
 
             val sale = repository.today().sales.single()
-            assertEquals(brl(500), sale.fiatAmount)
-            assertEquals(BigDecimal("560000"), sale.rate?.btcPrice)
+            assertEquals(usd(500), sale.fiatAmount)
+            assertEquals(BigDecimal("100000"), sale.rate?.btcPrice)
             assertEquals("Coffee", sale.memo)
             assertFalse(sale.isFiatEstimated)
             assertEquals(0, rates.requestCount)
@@ -90,7 +90,7 @@ class SalesRepositoryTest {
             val day = repository.today()
             assertEquals(listOf("last", "first"), day.sales.map { it.id })
             assertEquals(2, day.paidCount)
-            assertEquals(brl(1_000), day.total)
+            assertEquals(usd(1_000), day.total)
         }
 
     @Test
@@ -99,11 +99,11 @@ class SalesRepositoryTest {
             receive("a", sats = 1_000L)
             val sale = repository.today().sales.single()
             assertTrue(sale.isFiatEstimated)
-            assertEquals(brl(560), sale.fiatAmount)
+            assertEquals(usd(100), sale.fiatAmount)
         }
 
     @Test
-    fun `the total is unknown when a payment has no value in reais`() =
+    fun `the total is unknown when a payment has no value in dollars`() =
         runTest {
             receive("a")
             record("a", 500L)
@@ -115,17 +115,28 @@ class SalesRepositoryTest {
         }
 
     @Test
+    fun `a sale charged in reais keeps its value and stays out of a total in dollars`() =
+        runTest {
+            receive("a")
+            record("a", 500L)
+            receive("old")
+            records.save(ChargeRecord("ln-old", 500L, "BRL", "560000", "fake", NOW, NOW))
+            assertEquals(FiatAmount(500L, CurrencyCode.BRL), repository.sale("old")?.fiatAmount)
+            assertNull(repository.today().total)
+        }
+
+    @Test
     fun `expired charges are listed but not counted`() =
         runTest {
             orchestrator.createdAtEpochMs = NOW - 1
-            val expired = orchestrator.createCharge(PaymentMethod.Lightning, brl(300), "Tea")
+            val expired = orchestrator.createCharge(PaymentMethod.Lightning, usd(300), "Tea")
             orchestrator.emitStatus(expired.id, ChargeStatus.Expired)
             receive("a")
             record("a", 500L)
 
             val day = repository.today()
             assertEquals(listOf(SaleStatus.PAID, SaleStatus.EXPIRED), day.sales.map { it.status })
-            assertEquals(brl(500), day.total)
+            assertEquals(usd(500), day.total)
             assertEquals(1, day.paidCount)
             assertEquals(day.sales.last(), repository.sale(expired.id))
         }
@@ -133,14 +144,14 @@ class SalesRepositoryTest {
     @Test
     fun `an empty day totals zero`() =
         runTest {
-            assertEquals(SalesDay(emptyList(), 0, brl(0)), repository.today())
+            assertEquals(SalesDay(emptyList(), 0, usd(0)), repository.today())
         }
 
     @Test
     fun `balance works without a rate`() =
         runTest {
             receive("a", sats = 1_000L)
-            assertEquals(LightningBalance(1_000L, brl(560), DollarAmount.ZERO), repository.balance())
+            assertEquals(LightningBalance(1_000L, usd(100), DollarAmount.ZERO), repository.balance())
             rates.failure = RuntimeException("offline")
             assertEquals(LightningBalance(1_000L, null, DollarAmount.ZERO), repository.balance())
         }
@@ -151,10 +162,10 @@ class SalesRepositoryTest {
             receive("a", sats = 1_000L)
             connector.dollars = DollarAmount.ofCents(200L)
             val balance = repository.balance()
-            assertEquals(LightningBalance(1_000L, brl(560 + 1_120), DollarAmount.ofCents(200L)), balance)
+            assertEquals(LightningBalance(1_000L, usd(100 + 200), DollarAmount.ofCents(200L)), balance)
             assertFalse(balance.isEmpty)
             connector.goOffline()
-            assertEquals(LightningBalance(1_000L, brl(560), null), repository.balance())
+            assertEquals(LightningBalance(1_000L, usd(100), null), repository.balance())
         }
 
     @Test
@@ -185,9 +196,9 @@ class SalesRepositoryTest {
             refund("r1", 200L)
             val day = repository.today()
             val sale = day.sales.single()
-            assertEquals(SaleRefund(brl(200), isFull = false, isPending = false), sale.refund)
-            assertEquals(brl(300), sale.refundable)
-            assertEquals(brl(500), day.total)
+            assertEquals(SaleRefund(usd(200), isFull = false, isPending = false), sale.refund)
+            assertEquals(usd(300), sale.refundable)
+            assertEquals(usd(500), day.total)
         }
 
     @Test
@@ -198,7 +209,7 @@ class SalesRepositoryTest {
             refund("r1", 200L)
             refund("r2", 296L, SendStatus.PENDING)
             val sale = repository.today().sales.single()
-            assertEquals(SaleRefund(brl(496), isFull = true, isPending = true), sale.refund)
+            assertEquals(SaleRefund(usd(496), isFull = true, isPending = true), sale.refund)
             assertNull(sale.refundable)
         }
 
@@ -210,7 +221,7 @@ class SalesRepositoryTest {
             refund("r1", 500L, SendStatus.FAILED)
             val sale = repository.today().sales.single()
             assertNull(sale.refund)
-            assertEquals(brl(500), sale.refundable)
+            assertEquals(usd(500), sale.refundable)
         }
 
     @Test
@@ -221,7 +232,7 @@ class SalesRepositoryTest {
             record("recorded", 600L)
             receive("unknown", at = lastWeek)
             assertTrue(repository.today().sales.isEmpty())
-            assertEquals(brl(600L), repository.sale("recorded")?.fiatAmount)
+            assertEquals(usd(600L), repository.sale("recorded")?.fiatAmount)
             val unknown = requireNotNull(repository.sale("unknown"))
             assertNull(unknown.fiatAmount)
             assertFalse(unknown.isFiatEstimated)

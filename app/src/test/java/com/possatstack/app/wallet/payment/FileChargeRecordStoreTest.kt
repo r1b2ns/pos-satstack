@@ -17,7 +17,7 @@ class FileChargeRecordStoreTest {
     private fun record(
         invoice: String,
         createdAt: Long = 0L,
-    ) = ChargeRecord(invoice, 500L, "BRL", "255470.0893", "Breez", createdAt, createdAt)
+    ) = ChargeRecord(invoice, 500L, "USD", "255470.0893", "Breez", createdAt, createdAt)
 
     @Test
     fun `records survive a restart of the app`() =

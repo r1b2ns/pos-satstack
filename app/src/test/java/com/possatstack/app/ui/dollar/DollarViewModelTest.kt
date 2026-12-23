@@ -73,7 +73,7 @@ class DollarViewModelTest {
             val viewModel = viewModel()
             advanceUntilIdle()
             assertEquals(DollarAmount.ofCents(100L), viewModel.state.value.activation?.receives)
-            assertEquals(FiatAmount(1_007L, CurrencyCode.BRL), viewModel.state.value.minimumFiat)
+            assertEquals(FiatAmount(180L, CurrencyCode.USD), viewModel.state.value.minimumFiat)
             assertTrue(connector.calls.isEmpty())
 
             connector.dollars = DollarAmount.ofCents(99L)
@@ -82,7 +82,6 @@ class DollarViewModelTest {
             assertEquals(listOf("activate"), connector.calls)
             assertTrue(viewModel.state.value.status.isOn)
             assertEquals(DollarAmount.ofCents(99L), viewModel.state.value.dollars)
-            assertEquals(FiatAmount(554L, CurrencyCode.BRL), viewModel.state.value.dollarsFiat)
             assertNull(viewModel.state.value.activation)
         }
 

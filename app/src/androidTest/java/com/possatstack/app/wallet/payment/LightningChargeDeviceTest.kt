@@ -36,7 +36,7 @@ class LightningChargeDeviceTest {
     }
 
     private suspend fun charge() =
-        orchestrator.createCharge(PaymentMethod.Lightning, FiatAmount(500, CurrencyCode.BRL), null)
+        orchestrator.createCharge(PaymentMethod.Lightning, FiatAmount(500, CurrencyCode.USD), null)
 
     private suspend fun awaitStatus(
         charge: Charge,
@@ -46,7 +46,7 @@ class LightningChargeDeviceTest {
     }
 
     @Test
-    fun chargeInReaisIsPaid() =
+    fun chargeInDollarsIsPaid() =
         runBlocking {
             withTimeout(TIMEOUT_MS) { lightning.subscriberCount.first { it > 0 } }
             val charge = charge()

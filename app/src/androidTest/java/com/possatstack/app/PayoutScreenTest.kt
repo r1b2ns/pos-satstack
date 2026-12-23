@@ -22,7 +22,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
-import com.possatstack.app.store.FakeStoreSettings
 import com.possatstack.app.ui.payout.PayoutDetailScreen
 import com.possatstack.app.ui.payout.PayoutDetailViewModel
 import com.possatstack.app.ui.payout.PayoutHistoryScreen
@@ -102,7 +101,7 @@ class PayoutScreenTest {
 
     private fun show() {
         val viewModel =
-            PayoutViewModel(connector, payouts, dollars, engine, FakeExchangeRateProvider(), FakeStoreSettings())
+            PayoutViewModel(connector, payouts, dollars, engine, FakeExchangeRateProvider())
         val unlock =
             object : DeviceUnlock {
                 override val isSecured = this@PayoutScreenTest.isSecured
