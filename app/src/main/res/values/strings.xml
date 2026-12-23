@@ -494,4 +494,16 @@
     <string name="statement_plus">+ %1$s</string>
     <string name="statement_minus">− %1$s</string>
     <string name="statement_less_than">&lt; %1$s</string>
+    <string name="statement_missing">Movement not found.</string>
+    <string name="statement_converted_from">Converted</string>
+    <string name="statement_converted_to">Became</string>
+    <string name="statement_conversion_fee">Conversion fee</string>
+    <string name="statement_fee_unknown">not informed</string>
+    <string name="statement_conversion_price">Price of the exchange</string>
+    <string name="statement_cost_note">The fee is what the provider informed. The difference between this price and the market price is also a cost, but it is not informed separately.</string>
+    <string name="statement_fee">Fee</string>
+    <string name="statement_done">Done</string>
+    <string name="statement_spark">Spark</string>
+    <string name="statement_onchain">Bitcoin network</string>
+    <string name="statement_detail_title">Movement</string>
 </resources>

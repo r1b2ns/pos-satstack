@@ -451,4 +451,16 @@
     <string name="statement_plus">+ %1$s</string>
     <string name="statement_minus">− %1$s</string>
     <string name="statement_less_than">&lt; %1$s</string>
+    <string name="statement_missing">Movimento não encontrado.</string>
+    <string name="statement_converted_from">Convertido</string>
+    <string name="statement_converted_to">Virou</string>
+    <string name="statement_conversion_fee">Taxa da conversão</string>
+    <string name="statement_fee_unknown">não informada</string>
+    <string name="statement_conversion_price">Preço da troca</string>
+    <string name="statement_cost_note">A taxa é a que o provedor informou. A diferença entre este preço e o de mercado também é um custo, mas não é informada à parte.</string>
+    <string name="statement_fee">Taxa</string>
+    <string name="statement_done">Concluído</string>
+    <string name="statement_spark">Spark</string>
+    <string name="statement_onchain">Rede Bitcoin</string>
+    <string name="statement_detail_title">Movimento</string>
 </resources>

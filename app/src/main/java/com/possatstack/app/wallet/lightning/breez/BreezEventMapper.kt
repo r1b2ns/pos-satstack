@@ -51,6 +51,7 @@ internal object BreezEventMapper {
                 memo = it.description?.ifEmpty { null },
                 atEpochMs = payment.epochMs(),
                 keptIn = payment.conversionDetails?.status?.let(::toKeptIn),
+                conversion = payment.ammConversion(),
             )
         }
 

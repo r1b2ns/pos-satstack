@@ -56,6 +56,7 @@ fun screenChrome(destination: NavDestination?): ScreenChrome =
         destination.hasRoute<AppDestination.Statement>() ->
             ScreenChrome(R.string.tab_statement, tab = MainTab.STATEMENT)
         destination.hasRoute<AppDestination.Settings>() -> ScreenChrome(R.string.settings, tab = MainTab.SETTINGS)
+        destination.hasRoute<AppDestination.StatementDetail>() -> ScreenChrome(R.string.statement_detail_title)
         destination.hasRoute<AppDestination.ChargeDetails>() -> ScreenChrome(R.string.payment_title)
         destination.hasRoute<AppDestination.SaleDetail>() -> ScreenChrome(R.string.sale_title)
         destination.hasRoute<AppDestination.Send>() -> ScreenChrome(R.string.send_title)

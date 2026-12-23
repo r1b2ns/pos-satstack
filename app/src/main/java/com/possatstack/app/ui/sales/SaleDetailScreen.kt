@@ -29,6 +29,7 @@ import com.possatstack.app.ui.components.SecondaryButton
 import com.possatstack.app.ui.components.fiatText
 import com.possatstack.app.ui.components.rateText
 import com.possatstack.app.ui.components.satsText
+import com.possatstack.app.ui.statement.ConversionRows
 import com.possatstack.app.ui.theme.BitcoinOrange
 import com.possatstack.app.ui.theme.PosMuted
 import com.possatstack.app.ui.theme.PosSuccess
@@ -102,8 +103,17 @@ private fun SaleDetailContent(
             sale.memo?.let { KeyValueRow(stringResource(R.string.receipt_memo), it) }
             sale.rate?.let { KeyValueRow(stringResource(R.string.receipt_rate), rateText(it)) }
             sale.keptIn?.let { KeyValueRow(stringResource(R.string.sale_kept_in), stringResource(it.label())) }
+            sale.conversion?.let { ConversionRows(it) }
             KeyValueRow(stringResource(R.string.sale_network), stringResource(R.string.sale_lightning))
             KeyValueRow(stringResource(R.string.sale_id), sale.id)
+        }
+        if (sale.conversion != null) {
+            Text(
+                text = stringResource(R.string.statement_cost_note),
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                color = PosMuted,
+            )
         }
         if (sale.isFiatEstimated) {
             Text(text = stringResource(R.string.sale_estimated_hint), fontSize = 13.sp, color = PosMuted)

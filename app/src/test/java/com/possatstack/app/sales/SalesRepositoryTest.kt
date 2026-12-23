@@ -213,6 +213,21 @@ class SalesRepositoryTest {
             assertEquals(brl(500), sale.refundable)
         }
 
+    @Test
+    fun `a sale from another day opens with what was recorded and is never estimated`() =
+        runTest {
+            val lastWeek = NOW - 7 * 86_400_000L
+            receive("recorded", at = lastWeek)
+            record("recorded", 600L)
+            receive("unknown", at = lastWeek)
+            assertTrue(repository.today().sales.isEmpty())
+            assertEquals(brl(600L), repository.sale("recorded")?.fiatAmount)
+            val unknown = requireNotNull(repository.sale("unknown"))
+            assertNull(unknown.fiatAmount)
+            assertFalse(unknown.isFiatEstimated)
+            assertNull(repository.sale("missing"))
+        }
+
     private companion object {
         val MIDNIGHT = Instant.parse("2026-12-22T03:00:00Z").toEpochMilli()
         val NOW = Instant.parse("2026-12-22T18:33:00Z").toEpochMilli()

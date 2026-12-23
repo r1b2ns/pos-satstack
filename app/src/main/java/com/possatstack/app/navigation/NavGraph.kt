@@ -52,6 +52,7 @@ import com.possatstack.app.ui.send.SendScreen
 import com.possatstack.app.ui.settings.LightningEngineScreen
 import com.possatstack.app.ui.settings.SettingsScreen
 import com.possatstack.app.ui.settings.SettingsViewModel
+import com.possatstack.app.ui.statement.StatementDetailScreen
 import com.possatstack.app.ui.statement.StatementScreen
 import com.possatstack.app.ui.theme.BitcoinOrange
 import com.possatstack.app.ui.theme.PosSuccess
@@ -222,7 +223,11 @@ fun AppNavGraph(navController: NavHostController) {
             }
 
             composable<AppDestination.Statement> {
-                StatementScreen(onOpen = { entry -> entry.detail()?.let(navController::open) })
+                StatementScreen(onOpen = { navController.open(it.detail()) })
+            }
+
+            composable<AppDestination.StatementDetail> {
+                StatementDetailScreen()
             }
 
             composable<AppDestination.Settings> {
@@ -332,14 +337,14 @@ private fun NavDestination.needsWallet(): Boolean =
 private fun NavDestination.showsOnChainSync(): Boolean =
     hasRoute<AppDestination.Wallet>() || hasRoute<AppDestination.WalletTransactions>()
 
-private fun StatementEntry.detail(): AppDestination? {
+private fun StatementEntry.detail(): AppDestination {
     val payout = payout
     val sendId = sendId
     return when {
         payout != null -> AppDestination.PayoutDetail(payout.id)
         sendId != null -> AppDestination.SendDetail(sendId)
         type == EntryType.SALE -> AppDestination.SaleDetail(id)
-        else -> null
+        else -> AppDestination.StatementDetail(id)
     }
 }
 

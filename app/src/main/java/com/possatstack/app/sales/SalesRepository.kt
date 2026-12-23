@@ -5,6 +5,7 @@ import com.possatstack.app.wallet.dollar.DollarAmount
 import com.possatstack.app.wallet.dollar.DollarState
 import com.possatstack.app.wallet.dollar.StablecoinConnector
 import com.possatstack.app.wallet.dollar.balanceOrNull
+import com.possatstack.app.wallet.history.MovementConversion
 import com.possatstack.app.wallet.lightning.KeptIn
 import com.possatstack.app.wallet.lightning.LightningEngine
 import com.possatstack.app.wallet.lightning.LightningEngineState
@@ -47,6 +48,7 @@ data class Sale(
     val atEpochMs: Long,
     val refund: SaleRefund? = null,
     val keptIn: KeptIn? = null,
+    val conversion: MovementConversion? = null,
 ) {
     val refundable: FiatAmount?
         get() {
@@ -112,12 +114,16 @@ class SalesRepository internal constructor(
     val isStarting: Boolean
         get() = engine.state.value.let { it == LightningEngineState.Starting || it == LightningEngineState.Stopped }
 
-    suspend fun today(): SalesDay {
-        val since = startOfDay()
+    suspend fun today(): SalesDay = salesSince(startOfDay(), isEstimating = true)
+
+    private suspend fun salesSince(
+        since: Long,
+        isEstimating: Boolean,
+    ): SalesDay {
         val payments = engine.receivedSince(since)
         val recorded = records.byInvoice()
         val refunds = sends.refundsOf(payments.map { it.id }.toSet())
-        val rate = if (payments.all { it.invoice in recorded }) null else rateOrNull()
+        val rate = if (!isEstimating || payments.all { it.invoice in recorded }) null else rateOrNull()
         val paid =
             payments.map { payment ->
                 val record = recorded[payment.invoice]
@@ -127,12 +133,13 @@ class SalesRepository internal constructor(
                     status = SaleStatus.PAID,
                     amountSats = payment.amountSats,
                     fiatAmount = fiatAmount,
-                    isFiatEstimated = record == null,
+                    isFiatEstimated = record == null && isEstimating,
                     rate = record?.rate ?: rate,
                     memo = payment.memo?.takeIf { it.isNotBlank() },
                     atEpochMs = payment.atEpochMs,
                     refund = refundOf(fiatAmount, refunds[payment.id].orEmpty()),
                     keptIn = payment.keptIn,
+                    conversion = payment.conversion,
                 )
             }
         val paidInvoices = payments.mapNotNull { it.invoice }.toSet()
@@ -147,7 +154,9 @@ class SalesRepository internal constructor(
         )
     }
 
-    suspend fun sale(id: String): Sale? = today().sales.firstOrNull { it.id == id }
+    suspend fun sale(id: String): Sale? =
+        today().sales.firstOrNull { it.id == id }
+            ?: salesSince(0, isEstimating = false).sales.firstOrNull { it.id == id }
 
     val isDollarFailing: Boolean
         get() = (connector.state.value as? DollarState.Available)?.let { it.isOn && it.isFailing } ?: false

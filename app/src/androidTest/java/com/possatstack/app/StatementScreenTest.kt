@@ -22,6 +22,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.possatstack.app.navigation.MainTab
 import com.possatstack.app.navigation.PosBottomBar
 import com.possatstack.app.statement.fakeStatementRepository
+import com.possatstack.app.ui.statement.StatementDetailScreen
+import com.possatstack.app.ui.statement.StatementDetailViewModel
 import com.possatstack.app.ui.statement.StatementScreen
 import com.possatstack.app.ui.statement.StatementViewModel
 import com.possatstack.app.ui.theme.PosTheme
@@ -131,6 +133,23 @@ class StatementScreenTest {
         waitFor(string(R.string.statement_to_dollar))
         compose.onNodeWithText(string(R.string.statement_receipt)).assertDoesNotExist()
         shot("statement-conversions")
+    }
+
+    @Test
+    fun aConversionShowsWhatLeftAndWhatArrived() {
+        fill()
+        val repository = fakeStatementRepository(history, FakeLightningEngine(), dollars, charges, sends, payouts)
+        val viewModel = StatementDetailViewModel(repository, "c")
+        compose.setContent {
+            PosTheme(darkTheme = false, dynamicColor = false) {
+                Box(Modifier.requiredSize(360.dp, 536.dp).background(Color.White).testTag("root")) {
+                    StatementDetailScreen(viewModel)
+                }
+            }
+        }
+        waitFor(string(R.string.statement_cost_note))
+        compose.onNodeWithText(string(R.string.statement_conversion_fee)).assertExists()
+        shot("statement-detail")
     }
 
     @Test

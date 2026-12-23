@@ -34,6 +34,9 @@ sealed interface AppDestination {
     data object Statement : AppDestination
 
     @Serializable
+    data class StatementDetail(val entryId: String) : AppDestination
+
+    @Serializable
     data object Settings : AppDestination
 
     @Serializable
