@@ -2,6 +2,8 @@ package com.possatstack.app.wallet.lightning.breez
 
 import breez_sdk_spark.ConversionEstimate
 import breez_sdk_spark.ConversionType
+import breez_sdk_spark.CrossChainAddressDetails
+import breez_sdk_spark.CrossChainRoutePair
 import breez_sdk_spark.FeePolicy
 import breez_sdk_spark.InputType
 import breez_sdk_spark.LnurlPayRequest
@@ -18,7 +20,10 @@ import breez_sdk_spark.SdkEvent
 import breez_sdk_spark.SdkException
 import breez_sdk_spark.SendPaymentMethod
 import breez_sdk_spark.SendPaymentRequest
+import com.possatstack.app.wallet.lightning.LightningEngineState
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.math.BigInteger
 
 internal class FakeBreezConnector : BreezConnector {
@@ -99,6 +104,7 @@ internal class FakeBreezSession : BreezSession {
                 feePolicy = FeePolicy.FEES_EXCLUDED,
             )
         }
+        if (request.paymentRequest is PaymentRequest.CrossChain) return requireNotNull(payoutResponse)
         val invoice = (parsed as InputType.Bolt11Invoice).v1
         val fixed = invoice.amountMsat?.let { BigInteger.valueOf(((it + 999UL) / 1_000UL).toLong()) }
         return PrepareSendPaymentResponse(
@@ -159,6 +165,21 @@ internal class FakeBreezSession : BreezSession {
         labels += label
     }
 
+    var routes: List<CrossChainRoutePair> = emptyList()
+    var tokenPayments: List<Payment> = emptyList()
+    var tokenSendsSince: Long? = null
+    var payoutResponse: PrepareSendPaymentResponse? = null
+
+    override suspend fun payoutRoutes(details: CrossChainAddressDetails): List<CrossChainRoutePair> = routes
+
+    override suspend fun tokenSends(
+        token: String,
+        sinceEpochSeconds: Long,
+    ): List<Payment> {
+        tokenSendsSince = sinceEpochSeconds
+        return tokenPayments
+    }
+
     override suspend fun disconnect() {
         disconnectCount++
         disconnectFailure?.let { throw it }
@@ -167,4 +188,17 @@ internal class FakeBreezSession : BreezSession {
     companion object {
         const val SPARK_ADDRESS = "spark1"
     }
+}
+
+internal class FakeBreezAccess : BreezAccess {
+    val session = FakeBreezSession()
+    override val state = MutableStateFlow<LightningEngineState>(LightningEngineState.Ready)
+    override val sdkEvents = MutableSharedFlow<SdkEvent>(extraBufferCapacity = 8)
+
+    override suspend fun <T> useSession(block: suspend (BreezSession) -> T): T =
+        try {
+            block(session)
+        } catch (exception: SdkException) {
+            throw exception.toLightningError()
+        }
 }

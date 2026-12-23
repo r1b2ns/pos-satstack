@@ -11,6 +11,7 @@ import com.possatstack.app.wallet.WalletNetwork
 import com.possatstack.app.wallet.WalletTransaction
 import com.possatstack.app.wallet.lightning.LightningEngine
 import com.possatstack.app.wallet.payment.ChargeRecordStore
+import com.possatstack.app.wallet.payout.PayoutCoordinator
 import com.possatstack.app.wallet.send.SendCoordinator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -32,6 +33,7 @@ class WalletViewModel
         private val storeSettings: StoreSettings,
         private val chargeRecords: ChargeRecordStore,
         private val sends: SendCoordinator,
+        private val payouts: PayoutCoordinator,
     ) : ViewModel() {
         data class State(
             val isLoading: Boolean = false,
@@ -158,10 +160,13 @@ class WalletViewModel
             storeSettings.setBackupConfirmed(isBackupConfirmed)
             runCatching { chargeRecords.clear() }
             runCatching { sends.clear() }
+            runCatching { payouts.clear() }
         }
 
         private suspend fun isBlockedBySend(): Boolean {
-            val isBlocked = engine.hasWallet() && runCatching { sends.hasPending() }.getOrDefault(true)
+            val isBlocked =
+                engine.hasWallet() &&
+                    runCatching { sends.hasPending() || payouts.hasPending() }.getOrDefault(true)
             if (isBlocked) _state.update { it.copy(isBlockedBySend = true) }
             return isBlocked
         }

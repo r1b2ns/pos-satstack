@@ -8,6 +8,9 @@ import com.possatstack.app.BuildConfig
 import com.possatstack.app.wallet.dollar.DollarAmount
 import com.possatstack.app.wallet.dollar.DollarState
 import com.possatstack.app.wallet.lightning.LightningEngineState
+import com.possatstack.app.wallet.payout.PayoutAsset
+import com.possatstack.app.wallet.payout.PayoutNetwork
+import com.possatstack.app.wallet.payout.PayoutSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,6 +57,15 @@ class RealDollarManualTest {
                 Log.i(TAG, "minimums: ${minimums.sats} sats, ${minimums.dollars.micros} micros")
                 assertTrue(minimums.sats in 1..10_000)
                 assertFalse(connector.quoteActivation().convertsNow)
+
+                val payouts = BreezPayoutConnector(Access(session))
+                val address = "0x" + List(40) { "0123456789abcdef".random() }.joinToString("")
+                val routes = payouts.routes(address)
+                routes.forEach { Log.i(TAG, "route: ${it.network} ${it.asset} ${it.minimum.micros} ${it.sources}") }
+                val route = routes.first { it.network == PayoutNetwork.POLYGON && it.asset == PayoutAsset.USDT }
+                val quote = payouts.quote(address, route, PayoutSource.BITCOIN, 15_000L)
+                Log.i(TAG, "quote: receives ${quote.receives.micros}, cost ${quote.cost.micros}, ${quote.costPercent}%")
+                assertTrue(quote.receives > DollarAmount.ZERO)
 
                 connector.activate()
                 assertEquals(BreezDollar.LABEL, session.stableLabel())

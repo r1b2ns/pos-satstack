@@ -1,6 +1,8 @@
 package com.possatstack.app.wallet.lightning.breez
 
 import breez_sdk_spark.ConversionType
+import breez_sdk_spark.CrossChainAddressDetails
+import breez_sdk_spark.CrossChainRoutePair
 import breez_sdk_spark.InputType
 import breez_sdk_spark.LnurlPayRequest
 import breez_sdk_spark.Payment
@@ -66,6 +68,13 @@ internal interface BreezSession {
     suspend fun stableLabel(): String?
 
     suspend fun setStableLabel(label: String?)
+
+    suspend fun payoutRoutes(details: CrossChainAddressDetails): List<CrossChainRoutePair>
+
+    suspend fun tokenSends(
+        token: String,
+        sinceEpochSeconds: Long,
+    ): List<Payment>
 
     suspend fun disconnect()
 }

@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import com.possatstack.app.service.WalletSyncService
 import com.possatstack.app.util.NativeRuntime
 import com.possatstack.app.wallet.lightning.LightningEngine
+import com.possatstack.app.wallet.payout.PayoutCoordinator
 import com.possatstack.app.wallet.send.SendCoordinator
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
@@ -20,6 +21,8 @@ class PosApplication : Application() {
 
     @Inject lateinit var sendCoordinator: SendCoordinator
 
+    @Inject lateinit var payoutCoordinator: PayoutCoordinator
+
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
@@ -27,6 +30,7 @@ class PosApplication : Application() {
         super.onCreate()
         createNotificationChannels()
         sendCoordinator.start()
+        payoutCoordinator.start()
         applicationScope.launch { lightningEngine.start() }
     }
 

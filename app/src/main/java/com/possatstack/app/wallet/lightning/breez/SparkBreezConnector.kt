@@ -6,6 +6,10 @@ import breez_sdk_spark.BreezSdk
 import breez_sdk_spark.Config
 import breez_sdk_spark.ConnectRequest
 import breez_sdk_spark.ConversionType
+import breez_sdk_spark.CrossChainAddressDetails
+import breez_sdk_spark.CrossChainConfig
+import breez_sdk_spark.CrossChainRouteFilter
+import breez_sdk_spark.CrossChainRoutePair
 import breez_sdk_spark.EventListener
 import breez_sdk_spark.FetchConversionLimitsRequest
 import breez_sdk_spark.FetchLightningSendStatusRequest
@@ -53,6 +57,8 @@ internal class SparkBreezConnector(private val adjustConfig: (Config) -> Config)
                 apiKey = settings.apiKey,
                 preferSparkOverLightning = false,
                 stableBalanceConfig = if (settings.network == Network.MAINNET) dollarConfig() else null,
+                crossChainConfig =
+                    if (settings.network == Network.MAINNET) CrossChainConfig(null, null) else null,
             )
         val sdk =
             breez_sdk_spark.connect(
@@ -165,6 +171,22 @@ private class SparkBreezSession(private val sdk: BreezSdk) : BreezSession {
                 sparkMasterIdentityPublicKey = null,
             ),
         )
+
+    override suspend fun payoutRoutes(details: CrossChainAddressDetails): List<CrossChainRoutePair> =
+        sdk.getCrossChainRoutes(CrossChainRouteFilter.Send(details, null))
+
+    override suspend fun tokenSends(
+        token: String,
+        sinceEpochSeconds: Long,
+    ): List<Payment> =
+        sdk.listPayments(
+            ListPaymentsRequest(
+                typeFilter = listOf(PaymentType.SEND),
+                assetFilter = AssetFilter.Token(token),
+                fromTimestamp = sinceEpochSeconds.toULong(),
+                sortAscending = true,
+            ),
+        ).payments
 
     override suspend fun disconnect() = sdk.disconnect()
 }

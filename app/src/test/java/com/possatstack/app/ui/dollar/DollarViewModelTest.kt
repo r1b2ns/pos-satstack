@@ -9,6 +9,9 @@ import com.possatstack.app.wallet.dollar.isOn
 import com.possatstack.app.wallet.lightning.FakeLightningEngine
 import com.possatstack.app.wallet.lightning.LightningPayment
 import com.possatstack.app.wallet.lightning.SendStatus
+import com.possatstack.app.wallet.payout.FakePayoutRecordStore
+import com.possatstack.app.wallet.payout.fakePayoutCoordinator
+import com.possatstack.app.wallet.payout.payoutRecord
 import com.possatstack.app.wallet.rate.CurrencyCode
 import com.possatstack.app.wallet.rate.FakeExchangeRateProvider
 import com.possatstack.app.wallet.rate.FiatAmount
@@ -34,10 +37,18 @@ class DollarViewModelTest {
     private val connector = FakeStablecoinConnector()
     private val engine = FakeLightningEngine()
     private val store = FakeSendRecordStore()
+    private val payoutStore = FakePayoutRecordStore()
     private val settings = FakeStoreSettings(isBackupConfirmed = true)
 
     private fun viewModel() =
-        DollarViewModel(connector, engine, FakeExchangeRateProvider(), fakeSendCoordinator(engine, store), settings)
+        DollarViewModel(
+            connector,
+            engine,
+            FakeExchangeRateProvider(),
+            fakeSendCoordinator(engine, store),
+            fakePayoutCoordinator(store = payoutStore),
+            settings,
+        )
 
     @Test
     fun `needs the backup before it can be turned on`() =
@@ -147,5 +158,17 @@ class DollarViewModelTest {
             viewModel.refresh()
             advanceUntilIdle()
             assertTrue(viewModel.state.value.isConverting)
+        }
+
+    @Test
+    fun `a withdrawal without an answer blocks the switch`() =
+        runTest {
+            payoutStore.records += payoutRecord("a")
+            val viewModel = viewModel()
+            advanceUntilIdle()
+            viewModel.confirm()
+            advanceUntilIdle()
+            assertEquals(DollarProblem.SEND_IN_PROGRESS, viewModel.state.value.problem)
+            assertTrue(connector.calls.isEmpty())
         }
 }

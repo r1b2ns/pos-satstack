@@ -13,6 +13,8 @@ import com.possatstack.app.wallet.lightning.FakeLightningEngine
 import com.possatstack.app.wallet.lightning.SendStatus
 import com.possatstack.app.wallet.payment.ChargeRecord
 import com.possatstack.app.wallet.payment.FakeChargeRecordStore
+import com.possatstack.app.wallet.payout.FakePayoutRecordStore
+import com.possatstack.app.wallet.payout.fakePayoutCoordinator
 import com.possatstack.app.wallet.send.FakeSendRecordStore
 import com.possatstack.app.wallet.send.fakeSendCoordinator
 import com.possatstack.app.wallet.send.sendRecord
@@ -37,10 +39,12 @@ class WalletViewModelTest {
     private fun newViewModel(
         engine: FakeOnChainWalletEngine = FakeOnChainWalletEngine(),
         lightning: FakeLightningEngine = FakeLightningEngine(),
-    ): WalletViewModel = WalletViewModel(engine, lightning, settings, records, sends)
+    ): WalletViewModel = WalletViewModel(engine, lightning, settings, records, sends, payouts)
 
     private val sendStore = FakeSendRecordStore()
     private val sends = fakeSendCoordinator(store = sendStore)
+    private val payoutStore = FakePayoutRecordStore()
+    private val payouts = fakePayoutCoordinator(store = payoutStore)
     private val settings = FakeStoreSettings(isBackupConfirmed = true)
     private val records =
         FakeChargeRecordStore().apply { records += ChargeRecord("ln", 1L, "BRL", "1", "fake", 0L, 0L) }

@@ -43,6 +43,15 @@ sealed interface AppDestination {
     data object Dollar : AppDestination
 
     @Serializable
+    data object Payout : AppDestination
+
+    @Serializable
+    data class PayoutDetail(val payoutId: String) : AppDestination
+
+    @Serializable
+    data object PayoutHistory : AppDestination
+
+    @Serializable
     data class Send(val retryOf: String? = null, val refundOf: String? = null) : AppDestination
 
     @Serializable

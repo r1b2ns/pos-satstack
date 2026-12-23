@@ -37,6 +37,9 @@ import com.possatstack.app.ui.dollar.DollarScreen
 import com.possatstack.app.ui.onboarding.OnboardingSetupScreen
 import com.possatstack.app.ui.onboarding.StoreSetupScreen
 import com.possatstack.app.ui.onboarding.WelcomeCarouselScreen
+import com.possatstack.app.ui.payout.PayoutDetailScreen
+import com.possatstack.app.ui.payout.PayoutHistoryScreen
+import com.possatstack.app.ui.payout.PayoutScreen
 import com.possatstack.app.ui.sales.SaleDetailScreen
 import com.possatstack.app.ui.sales.SalesScreen
 import com.possatstack.app.ui.scanqrcode.ScanQRCodeScreen
@@ -219,7 +222,22 @@ fun AppNavGraph(navController: NavHostController) {
             }
 
             composable<AppDestination.Dollar> {
-                DollarScreen(onBackup = { navController.open(AppDestination.SeedPhraseWarning) })
+                DollarScreen(
+                    onBackup = { navController.open(AppDestination.SeedPhraseWarning) },
+                    onWithdraw = { navController.open(AppDestination.Payout) },
+                )
+            }
+
+            composable<AppDestination.Payout> {
+                PayoutScreen(onStarted = { navController.replaceTopWith(AppDestination.PayoutDetail(it)) })
+            }
+
+            composable<AppDestination.PayoutDetail> {
+                PayoutDetailScreen(onDone = { navController.popBackStack() })
+            }
+
+            composable<AppDestination.PayoutHistory> {
+                PayoutHistoryScreen(onOpen = { navController.open(AppDestination.PayoutDetail(it)) })
             }
 
             composable<AppDestination.StoreEdit> {

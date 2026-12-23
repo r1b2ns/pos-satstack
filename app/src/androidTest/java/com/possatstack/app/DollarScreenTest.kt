@@ -25,6 +25,7 @@ import com.possatstack.app.wallet.dollar.DollarAmount
 import com.possatstack.app.wallet.dollar.DollarState
 import com.possatstack.app.wallet.dollar.FakeStablecoinConnector
 import com.possatstack.app.wallet.lightning.FakeLightningEngine
+import com.possatstack.app.wallet.payout.fakePayoutCoordinator
 import com.possatstack.app.wallet.rate.FakeExchangeRateProvider
 import com.possatstack.app.wallet.send.fakeSendCoordinator
 import org.junit.Assert.assertEquals
@@ -64,7 +65,14 @@ class DollarScreenTest {
 
     private fun show() {
         val viewModel =
-            DollarViewModel(connector, engine, FakeExchangeRateProvider(), fakeSendCoordinator(engine), settings)
+            DollarViewModel(
+                connector,
+                engine,
+                FakeExchangeRateProvider(),
+                fakeSendCoordinator(engine),
+                fakePayoutCoordinator(),
+                settings,
+            )
         val unlock =
             object : DeviceUnlock {
                 override val isSecured = this@DollarScreenTest.isSecured
@@ -74,7 +82,12 @@ class DollarScreenTest {
         compose.setContent {
             PosTheme(darkTheme = false, dynamicColor = false) {
                 Box(Modifier.requiredSize(360.dp, 536.dp).background(Color.White).testTag("root")) {
-                    DollarScreen(onBackup = { backups++ }, viewModel = viewModel, unlock = unlock)
+                    DollarScreen(
+                        onBackup = { backups++ },
+                        onWithdraw = {},
+                        viewModel = viewModel,
+                        unlock = unlock,
+                    )
                 }
             }
         }

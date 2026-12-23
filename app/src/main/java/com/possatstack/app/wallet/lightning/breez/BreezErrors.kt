@@ -44,6 +44,19 @@ internal fun Throwable.quoteRejection(): WalletError? {
     }
 }
 
+internal fun Throwable.payoutRejection(): WalletError? {
+    val text = message.orEmpty()
+    return when {
+        this is SdkException.InsufficientFunds -> WalletError.InsufficientFunds
+        this is SdkException.CrossChainAmountOutOfRange -> WalletError.AmountOutOfRange
+        this is SdkException.CrossChainRouteUnavailable -> WalletError.RouteUnavailable
+        this !is SdkException -> null
+        text.contains("quote has expired", ignoreCase = true) -> WalletError.QuoteExpired
+        text.contains("token contract or burn address", ignoreCase = true) -> WalletError.UnsafeAddress
+        else -> null
+    }
+}
+
 internal fun Throwable.isPaymentNotFound(): Boolean =
     (this is SdkException.InvalidInput || this is SdkException.StorageException) &&
         NOT_FOUND_MARKERS.any { message.orEmpty().contains(it, ignoreCase = true) }

@@ -12,6 +12,7 @@ import com.possatstack.app.wallet.dollar.StablecoinConnector
 import com.possatstack.app.wallet.dollar.isOn
 import com.possatstack.app.wallet.lightning.LightningEngine
 import com.possatstack.app.wallet.lightning.LightningEvent
+import com.possatstack.app.wallet.payout.PayoutCoordinator
 import com.possatstack.app.wallet.rate.CurrencyCode
 import com.possatstack.app.wallet.rate.ExchangeRate
 import com.possatstack.app.wallet.rate.ExchangeRateProvider
@@ -39,6 +40,7 @@ class DollarViewModel
         private val engine: LightningEngine,
         private val rates: ExchangeRateProvider,
         private val sends: SendCoordinator,
+        private val payouts: PayoutCoordinator,
         private val settings: StoreSettings,
     ) : ViewModel() {
         data class State(
@@ -113,7 +115,7 @@ class DollarViewModel
             val isTurningOff = current.status.isOn && current.deactivation != null
             if (!isTurningOff && !current.canTurnOn) return
             work(DollarProblem.NOT_CHANGED) {
-                if (sends.hasPending()) {
+                if (sends.hasPending() || payouts.hasPending()) {
                     _state.update { it.copy(problem = DollarProblem.SEND_IN_PROGRESS) }
                 } else if (isTurningOff) {
                     connector.deactivate()

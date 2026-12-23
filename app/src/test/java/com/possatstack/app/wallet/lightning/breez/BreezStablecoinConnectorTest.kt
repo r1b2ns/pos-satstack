@@ -18,8 +18,6 @@ import com.possatstack.app.wallet.dollar.spendable
 import com.possatstack.app.wallet.lightning.LightningEngineState
 import com.possatstack.app.wallet.rate.FakeExchangeRateProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -33,15 +31,7 @@ import java.math.BigInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BreezStablecoinConnectorTest {
-    private class FakeAccess : BreezAccess {
-        val session = FakeBreezSession()
-        override val state = MutableStateFlow<LightningEngineState>(LightningEngineState.Ready)
-        override val sdkEvents = MutableSharedFlow<SdkEvent>(extraBufferCapacity = 8)
-
-        override suspend fun <T> useSession(block: suspend (BreezSession) -> T): T = block(session)
-    }
-
-    private val access = FakeAccess()
+    private val access = FakeBreezAccess()
     private val session = access.session
 
     private fun TestScope.connector(network: Network = Network.MAINNET) =
@@ -102,7 +92,7 @@ class BreezStablecoinConnectorTest {
             try {
                 connector.activate()
                 fail("expected the network failure")
-            } catch (_: SdkException.NetworkException) {
+            } catch (_: WalletError.LightningUnavailable) {
                 assertFalse(connector.state.value.isOn)
             }
         }

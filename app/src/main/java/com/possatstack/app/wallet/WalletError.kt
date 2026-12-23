@@ -65,6 +65,12 @@ sealed class WalletError(message: String? = null, cause: Throwable? = null) : Ru
 
     data object RecipientUnavailable : WalletError("The recipient did not answer")
 
+    data object QuoteExpired : WalletError("The quote expired")
+
+    data object RouteUnavailable : WalletError("This network is not available now")
+
+    data object UnsafeAddress : WalletError("Money sent to this address cannot be recovered")
+
     data class UnsupportedRequest(val kind: UnsupportedKind) : WalletError("Unsupported payment request: $kind")
 
     data class SendRejected(val reason: WalletError) : WalletError("Nothing was sent: ${reason.message}", reason)

@@ -51,6 +51,7 @@ import com.possatstack.app.wallet.dollar.DollarState
 @Composable
 fun DollarScreen(
     onBackup: () -> Unit,
+    onWithdraw: () -> Unit,
     viewModel: DollarViewModel = hiltViewModel(),
     unlock: DeviceUnlock =
         rememberDeviceUnlock(
@@ -74,7 +75,7 @@ fun DollarScreen(
             when {
                 !status.isOn -> OffContent(state, unlock, onBackup)
                 deactivation != null -> TurnOffContent(state, deactivation, unlock, viewModel::keepOn)
-                else -> OnContent(state, status.isFailing, viewModel::askToTurnOff)
+                else -> OnContent(state, status.isFailing, onWithdraw, viewModel::askToTurnOff)
             }
     }
 }
@@ -183,11 +184,21 @@ private fun MinimumRow(state: DollarViewModel.State) {
 private fun OnContent(
     state: DollarViewModel.State,
     isFailing: Boolean,
+    onWithdraw: () -> Unit,
     onTurnOff: () -> Unit,
 ) {
     Page(
         problem = state.problem,
-        buttons = { SecondaryButton(label = stringResource(R.string.dollar_turn_off), onClick = onTurnOff) },
+        buttons = {
+            if (state.dollars > DollarAmount.ZERO) {
+                PrimaryButton(
+                    label = stringResource(R.string.payout_title),
+                    onClick = onWithdraw,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
+            }
+            SecondaryButton(label = stringResource(R.string.dollar_turn_off), onClick = onTurnOff)
+        },
     ) {
         if (isFailing) InfoBanner(text = stringResource(R.string.dollar_failing), isWarning = true)
         PosCard {

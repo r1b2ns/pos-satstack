@@ -12,6 +12,8 @@ import com.possatstack.app.wallet.payment.ChargeRecordStore
 import com.possatstack.app.wallet.payment.DefaultPaymentOrchestrator
 import com.possatstack.app.wallet.payment.FileChargeRecordStore
 import com.possatstack.app.wallet.payment.PaymentOrchestrator
+import com.possatstack.app.wallet.payout.FilePayoutRecordStore
+import com.possatstack.app.wallet.payout.PayoutRecordStore
 import com.possatstack.app.wallet.send.FileSendRecordStore
 import com.possatstack.app.wallet.send.SendRecordStore
 import com.possatstack.app.wallet.signer.AndroidKeystoreSignerSecretStore
@@ -133,6 +135,10 @@ abstract class WalletModule {
     @Binds
     @Singleton
     abstract fun bindSendRecordStore(impl: FileSendRecordStore): SendRecordStore
+
+    @Binds
+    @Singleton
+    abstract fun bindPayoutRecordStore(impl: FilePayoutRecordStore): PayoutRecordStore
 
     @Binds
     @Singleton
