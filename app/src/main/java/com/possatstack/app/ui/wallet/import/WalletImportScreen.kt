@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.possatstack.app.R
+import com.possatstack.app.ui.security.BlockScreenCapture
 import com.possatstack.app.ui.wallet.WalletViewModel
 
 @Composable
@@ -45,6 +46,8 @@ fun WalletImportScreen(
     onImported: () -> Unit = {},
     viewModel: WalletViewModel = hiltViewModel(),
 ) {
+    BlockScreenCapture()
+
     val state by viewModel.state.collectAsStateWithLifecycle()
     val clipboardManager = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }

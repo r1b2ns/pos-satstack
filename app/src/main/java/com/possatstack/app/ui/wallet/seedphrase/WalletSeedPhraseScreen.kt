@@ -1,7 +1,5 @@
 package com.possatstack.app.ui.wallet.seedphrase
 
-import android.app.Activity
-import android.view.WindowManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -41,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +48,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.possatstack.app.R
 import com.possatstack.app.ui.components.PrimaryButton
+import com.possatstack.app.ui.security.BlockScreenCapture
 import com.possatstack.app.ui.theme.BitcoinOrange
 import com.possatstack.app.ui.wallet.WalletViewModel
 import com.possatstack.app.util.generateQrBitmap
@@ -81,11 +79,7 @@ fun WalletSeedPhraseScreen(
         onDispose { viewModel.clearMnemonicFromState() }
     }
 
-    val window = (LocalContext.current as? Activity)?.window
-    DisposableEffect(window) {
-        window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
-    }
+    BlockScreenCapture()
 
     val mnemonic = state.mnemonic
     val words = mnemonic?.split(" ") ?: emptyList()
