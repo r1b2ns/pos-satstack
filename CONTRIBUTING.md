@@ -1,4 +1,4 @@
-# Contributing to POS SatStack
+# Contributing to Marchavo
 
 Thanks for helping. Bug reports, translations, documentation and code are all welcome. This guide covers how to get the app running, how the code is organized and what a pull request needs.
 

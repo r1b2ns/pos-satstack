@@ -1,9 +1,11 @@
-<h1 align="center">POS SatStack</h1>
+<h1 align="center">Marchavo</h1>
 
 <p align="center">
   A free, open-source <b>Bitcoin point of sale for Android</b>, made for small merchants.<br />
   Customers pay over the <b>Lightning Network</b>, and the value can be kept in <b>dollars</b>, converted automatically.
 </p>
+
+<p align="center"><sub>Formerly POS SatStack. The repository and the application ID keep the old name for now.</sub></p>
 
 <p align="center">
   <a href="https://github.com/r1b2ns/pos-satstack/actions/workflows/ci.yml"><img src="https://github.com/r1b2ns/pos-satstack/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
@@ -14,20 +16,20 @@
 </p>
 
 <p align="center">
-  <img src=".github/assets/social-preview.png" alt="POS SatStack: open-source Lightning point of sale for Android. Accept Bitcoin at your shop and keep the value in dollars" />
+  <img src=".github/assets/social-preview.png" alt="Marchavo: open-source Lightning point of sale for Android. Accept Bitcoin at your shop and keep the value in dollars" />
 </p>
 
 <p align="center">
-  <img src=".github/assets/demo.gif" width="300" alt="POS SatStack demo: type the price, show the QR code, get paid and keep the value in dollars" />
+  <img src=".github/assets/demo.gif" width="300" alt="Marchavo demo: type the price, show the QR code, get paid and keep the value in dollars" />
 </p>
 
 > **Status: in development.** There is no signed release yet. On mainnet the app moves real money: test with small amounts. Receiving, sending and converting to dollars have been tried with real money. Paying from the dollar balance, withdrawing and converting back to bitcoin have not.
 
-## Why POS SatStack
+## Why Marchavo
 
 Accepting Bitcoin is attractive for a small shop: payments arrive in seconds, from customers anywhere in the world. The problem comes after the sale. If the price drops before the merchant uses the money, the profit on that sale can disappear.
 
-POS SatStack takes care of both parts:
+Marchavo takes care of both parts:
 
 - **Simple to charge.** A keypad, a price in dollars and a QR code that any Lightning wallet can pay.
 - **Automatic dollars.** Turn on "Keep in dollars" once, and the app converts the sales that follow. Nothing to trade by hand.
@@ -164,6 +166,6 @@ Contributions are welcome, from fixing a typo in a translation to a new feature.
 
 ## License
 
-POS SatStack is released under the MIT License. See [LICENSE](LICENSE).
+Marchavo is released under the MIT License. See [LICENSE](LICENSE).
 
-POS SatStack is an independent project and is not affiliated with or endorsed by Breez, Spark or the issuers of USDB, USDT and USDC.
+Marchavo is an independent project and is not affiliated with or endorsed by Breez, Spark or the issuers of USDB, USDT and USDC.

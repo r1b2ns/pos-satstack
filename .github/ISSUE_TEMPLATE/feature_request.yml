@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest something POS SatStack should do.
+description: Suggest something Marchavo should do.
 labels: ["enhancement"]
 body:
   - type: textarea
