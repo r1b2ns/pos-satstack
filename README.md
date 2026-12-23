@@ -1,137 +1,111 @@
 # POS SatStack
 
-Software for Android-based POS machines, providing a simple, secure, and private way for small merchants to charge and receive Bitcoin payments across all layers (on-chain, Lightning, etc).
+A point of sale for Android that receives Bitcoin over **Lightning**. The merchant types the price in reais, the customer scans a QR code with any Lightning wallet, and the payment arrives in seconds. Keeping the money in digital dollars is optional and starts turned off.
 
-## Motivation
+> **Status: in development.** There is no signed release yet. On mainnet the app moves real money: test with small amounts.
 
-Small merchants often face barriers to accepting Bitcoin as a payment method. POS SatStack aims to remove those barriers by offering a solution that runs directly on the Android POS machines already used day-to-day, with no additional hardware required.
+## How it works
 
-## Architecture
-
-The app is built with **Kotlin + Jetpack Compose** and follows a layered architecture:
-
-- **UI layer** — Compose screens, Material3, follows the system theme (light/dark)
-- **Wallet abstraction layer** — three neutral contracts (`OnChainWalletEngine`, `Signer`, `ChainDataSource`) shield every ViewModel, Service, and screen from the concrete Bitcoin library. Swapping the chain backend (Esplora ↔ Kyoto ↔ Floresta) or the wallet engine is localised to a single `@Binds` change in `WalletModule` plus a Gradle dep flip.
-- **Bitcoin implementation** — powered by [BDK Android](https://github.com/bitcoindevkit/bdk-android) 2.x (BDK 1.x Rust core), using BIP-84 native SegWit descriptors.
-
-### Wallet abstractions
-
-Five library-agnostic contracts sit between the UI and BDK: `OnChainWalletEngine`, `Signer`, `ChainDataSource`, `WalletStorage`, and `SignerSecretStore`. Swapping the chain backend (Esplora ↔ Kyoto ↔ Floresta) or adding a hardware signer (TAPSIGNER, airgap QR) is localised to a single `@Binds` change plus a Gradle dep flip.
-
-See [**docs/architecture.md**](docs/architecture.md) for the wiring diagrams (contract ↔ implementation, send flow, chain-backend swap) and the step-by-step swap procedure.
-
-### Wallet module structure
-
-```
-wallet/
-  WalletNetwork.kt                     — network enum
-  WalletDescriptor.kt                  — external/internal descriptor + network
-  BitcoinAddress.kt                    — value class for Bitcoin addresses
-  WalletTransaction.kt                 — lightweight tx model for the UI
-  SyncProgress.kt                      — sync state (Idle, FullScan, Syncing)
-  OnChainWalletEngine.kt               — main contract
-  WalletBackup.kt                      — sealed backup payloads (Bip39, Xpub, SCB, …)
-  WalletError.kt                       — neutral error hierarchy
-  FeePolicy.kt / PsbtTypes.kt          — fee + PSBT value types
-  bitcoin/
-    BdkOnChainEngine.kt                — BDK 2.x implementation
-    BdkErrors.kt                       — org.bitcoindevkit.* → WalletError
-  chain/
-    ChainDataSource.kt                 — interface
-    EsploraChainDataSource.kt          — active backend (via BDK EsploraClient)
-  signer/
-    Signer.kt / SigningContext.kt      — signer contract
-    BdkSeedSigner.kt                   — software seed signer
-    SignerSecretStore.kt               — mnemonic contract
-    AndroidKeystoreSignerSecretStore.kt— EncryptedSharedPreferences + Keystore MasterKey
-    SecurityPosture.kt                 — StrongBox / TEE / software report
-    ActivityHolder.kt                  — weak ref to the resumed FragmentActivity
-  storage/
-    WalletStorage.kt                   — descriptor persistence contract
-    SecureWalletStorage.kt             — EncryptedSharedPreferences impl
-```
-
-### Security
-
-- **Mnemonic** lives in a dedicated `mnemonic_secure_prefs` file, encrypted with AES-256-GCM by `EncryptedSharedPreferences` under a `MasterKey` kept in the AndroidKeyStore. StrongBox is attempted first, falling back to TEE. No biometric or PIN prompt is required to read it, because POS terminals often have no biometric sensor; protection comes from the device-bound key and the app's private storage.
-- **Descriptors** live in a separate `wallet_secure_prefs` file, encrypted at rest by a standard `MasterKey`. Reads do not prompt the user (no need — descriptors are accessed on every boot).
-- **Wallet SQLite cache** is stored under `noBackupFilesDir/bdk/` so it is excluded from Android cloud backup. `noBackupFilesDir/ldk/` is reserved for the future Lightning node state.
-- **`allowBackup="false"`** plus explicit [`data_extraction_rules.xml`](app/src/main/res/xml/data_extraction_rules.xml) block both secure prefs files from cloud backup and device transfer.
-- QR codes are generated locally using ZXing — no data leaves the device.
+- **The wallet belongs to the merchant.** The keys are created and kept on the device. There is no account, no sign-up and no server of ours.
+- **No node to run.** Lightning comes from the [Breez SDK](https://sdk-doc-spark.breez.technology/) (Spark implementation), embedded in the app.
+- **Conversion is optional.** If it is off, slow or failing, charging keeps working.
+- **Never pays twice.** When the result of a payment is unknown, the app waits and checks. It does not retry on its own.
 
 ## Features
 
-### Wallet management
-- Create a new BIP-84 (native SegWit) wallet with a 12-word seed phrase
-- Import an existing wallet from a 12 or 24-word mnemonic
-- View and back up the seed phrase
-- Delete the wallet from the device
-
-### Receive
-- Generate new receive addresses
-- Display address as a QR code (ZXing) for easy scanning
-- Copy address to clipboard
-
-### Transaction history
-- List all wallet transactions grouped by date
-- Unconfirmed (pending) transactions appear in a dedicated section at the top
-- Each transaction shows direction (sent/received), amount, txid, and block height
-- Tap a transaction to view it on [mempool.space](https://mempool.space) (supports signet, testnet, and mainnet)
-
-### Sync
-- Esplora-based synchronization via BDK's built-in `EsploraClient`
-  - **Signet**: `https://mempool.space/signet/api`
-  - **Mainnet**: `https://blockstream.info/api`
-  - **Testnet**: `https://blockstream.info/testnet/api`
-- Automatic sync on app start via `WalletSyncService`
-- Full scan for first-time or imported wallets; incremental sync thereafter
-- Forced full scan when `CHAIN_BACKEND` changes between builds (dev-time swap between Esplora / Kyoto / Floresta)
-- Global progress indicator visible across all screens
-- Balance display (BTC + sats) with manual refresh
-
-### Logging
-- Custom `AppLogger` utility with info, warning, and error levels
-- Logs are emitted only in debug builds — silent in production
-
-## Requirements
-
-- Android 8.0+ (API 26)
-- Android-based POS machine or any Android device for development/testing
-
-## Tech Stack
-
-| Layer | Technology |
+| Area | What it does |
 |---|---|
-| Language | Kotlin |
-| UI | Jetpack Compose + Material3 |
-| Navigation | Navigation Compose 2.8 (type-safe routes) |
-| DI | Hilt 2.54 + KSP |
-| Bitcoin wallet | BDK Android 2.3.1 |
-| Chain backend | Esplora (via BDK `EsploraClient`); Kyoto / Floresta reserved as swap targets |
-| Secure storage | EncryptedSharedPreferences (security-crypto 1.1.0-alpha06) |
-| QR code | ZXing Core 3.5.3 |
-| Serialization | kotlinx-serialization |
+| Charge | Price in reais, invoice valid for 10 minutes, payment detected even if it arrives late |
+| Sales | Sales of the day, details of each sale, refunds |
+| Send | Pays Lightning invoices and Lightning addresses, showing the fee first |
+| Dollars (optional) | Turns each sale into USDB, a dollar token on Spark, through Stable Balance |
+| Withdraw (optional) | Sends the dollars as USDT or USDC to an address on another network, by hand or automatically |
+| Statement | Every movement of the wallet, with totals checked against the balance |
+| Backup | 12-word recovery phrase, confirmed with a short quiz |
 
-## Roadmap
+The interface is available in Portuguese and English.
 
-### Phase 1 — Proof of Concept ✅
-- Android app installable on POS machines
-- Home screen with Charge and Settings actions
-- Wallet abstraction layer with BDK integration
-- Create, import, and delete wallet
-- Generate receive addresses with QR code
-- Electrum sync (full scan + incremental)
-- Balance display and transaction history
-- Secure storage for seed phrases and descriptors
+### On-chain is unplugged for now
 
-### Phase 2 — NFC + SatsCard
-- NFC integration for charging via [SatsCard](https://satscard.com/)
-- Tap-to-pay flow for a seamless point-of-sale experience
+The app started as an on-chain wallet. Those screens, the background sync, the notifications and the NFC permission were removed, and the app makes no on-chain network calls.
 
-### Phase 3 — Field Testing
-- Pilot with selected merchants
-- Feedback collection and iteration on user experience
+`BdkOnChainEngine` stays because it creates, stores and restores the recovery phrase that Lightning uses. The chain backends, the PSBT signers and TAPSIGNER support stay in `wallet/chain` and `wallet/signer`, with their tests, but no screen reaches them. See [docs/architecture.md](docs/architecture.md) for how that part was wired.
+
+## Build
+
+Requirements: JDK 17, Android SDK 35, and a device or emulator with Android 8.0 (API 26) or newer.
+
+Settings are read from `local.properties`, which is not committed, or from environment variables:
+
+| `local.properties` | Environment | Use |
+|---|---|---|
+| `breez.apiKey` | `BREEZ_API_KEY` | Required on mainnet. Free, [requested from Breez](https://breez.technology/request-api-key/#contact-us-form-sdk) |
+| `lightning.network` | `LIGHTNING_NETWORK` | `regtest` (default) or `mainnet` |
+| `debug.applicationIdSuffix` | `DEBUG_APPLICATION_ID_SUFFIX` | Installs a debug build next to another one |
+| `abi.filters` | `ABI_FILTERS` | Smaller APK, for example `arm64-v8a` |
+
+```bash
+./gradlew :app:assembleDebug
+```
+
+Never commit the API key. It ends up inside the APK, so treat a build that contains it accordingly.
+
+## Tests
+
+```bash
+./gradlew :app:testDebugUnitTest
+```
+
+Unit tests use fake engines: no network and no money. Screen tests live in `app/src/androidTest`.
+
+**Do not run `connectedAndroidTest` on a device that holds a real wallet.** It uninstalls the app at the end, and the wallet goes with it. Use a different `debug.applicationIdSuffix`, install with `adb install -r` and run the tests with `adb shell am instrument`. Classes ending in `ManualTest` talk to the real network.
+
+## Architecture
+
+Kotlin, Jetpack Compose, Hilt and typed Navigation routes. Screens only know contracts; each implementation is bound in `di/`.
+
+```mermaid
+flowchart TD
+    UI[Compose screens and ViewModels] --> PO[PaymentOrchestrator]
+    UI --> SR[SalesRepository]
+    UI --> ST[Statement]
+    UI --> SC[SendCoordinator]
+    UI --> PC[PayoutCoordinator and AutoPayouts]
+    UI --> SB[StablecoinConnector]
+    PO --> LE[LightningEngine]
+    SR --> LE
+    SC --> LE
+    ST --> WH[WalletHistory]
+    PC --> PN[PayoutConnector]
+    LE --> BZ[Breez SDK / Spark]
+    WH --> BZ
+    SB --> BZ
+    PN --> BZ
+```
+
+| Package | Content |
+|---|---|
+| `ui/` | One folder per screen group |
+| `sales/`, `statement/` | What the Sales and Statement tabs show |
+| `store/` | Store name, currency and backup state |
+| `wallet/lightning/` | `LightningEngine` and its Breez implementation |
+| `wallet/payment/` | Charges and their status |
+| `wallet/send/`, `wallet/payout/`, `wallet/dollar/` | Sending, withdrawing and keeping dollars |
+| `wallet/rate/` | Exchange rate and conversion to sats |
+| `wallet/bitcoin/` | Creates and restores the recovery phrase |
+| `wallet/chain/`, `wallet/signer/` | Dormant on-chain code, plus the encrypted phrase storage |
+
+## Security
+
+- The recovery phrase is encrypted with AES-256-GCM under a key kept in the Android Keystore (StrongBox when available).
+- The screens that show or restore the phrase block screenshots and screen recording.
+- Sending and withdrawing ask for the device unlock.
+- `allowBackup="false"` and the extraction rules keep wallet data out of cloud backup and device transfer.
+- Logs exist only in debug builds.
+- Lightning balances depend on Spark and Breez being available. USDB depends on its issuer.
+
+Uninstalling the app or clearing its data deletes the wallet. Only the recovery phrase brings the money back.
 
 ## License
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+MIT. See [LICENSE](LICENSE).
