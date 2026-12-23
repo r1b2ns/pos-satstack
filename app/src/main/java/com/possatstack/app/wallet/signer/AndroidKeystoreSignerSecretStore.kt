@@ -199,7 +199,8 @@ class AndroidKeystoreSignerSecretStore
             var current: Throwable? = throwable
             while (current != null) {
                 val message = current.message?.takeIf { it.isNotBlank() }
-                parts += if (message != null) "${current.javaClass.simpleName}: $message" else current.javaClass.simpleName
+                val name = current.javaClass.simpleName
+                parts += if (message != null) "$name: $message" else name
                 current = current.cause?.takeIf { it !== current }
             }
             return parts.joinToString(" <- ")
