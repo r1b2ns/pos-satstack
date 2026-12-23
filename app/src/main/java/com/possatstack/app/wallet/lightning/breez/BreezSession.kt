@@ -76,6 +76,12 @@ internal interface BreezSession {
         sinceEpochSeconds: Long,
     ): List<Payment>
 
+    suspend fun payments(
+        sinceEpochSeconds: Long,
+        offset: Int,
+        limit: Int,
+    ): List<Payment>
+
     suspend fun disconnect()
 }
 

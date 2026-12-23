@@ -188,5 +188,19 @@ private class SparkBreezSession(private val sdk: BreezSdk) : BreezSession {
             ),
         ).payments
 
+    override suspend fun payments(
+        sinceEpochSeconds: Long,
+        offset: Int,
+        limit: Int,
+    ): List<Payment> =
+        sdk.listPayments(
+            ListPaymentsRequest(
+                fromTimestamp = sinceEpochSeconds.toULong(),
+                offset = offset.toUInt(),
+                limit = limit.toUInt(),
+                sortAscending = true,
+            ),
+        ).payments
+
     override suspend fun disconnect() = sdk.disconnect()
 }

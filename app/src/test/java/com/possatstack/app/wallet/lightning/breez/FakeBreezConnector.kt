@@ -180,6 +180,22 @@ internal class FakeBreezSession : BreezSession {
         return tokenPayments
     }
 
+    var paymentsSince: Long? = null
+    var pageCount = 0
+    var isPageRepeating = false
+
+    override suspend fun payments(
+        sinceEpochSeconds: Long,
+        offset: Int,
+        limit: Int,
+    ): List<Payment> {
+        failure?.let { throw it }
+        paymentsSince = sinceEpochSeconds
+        pageCount++
+        val start = if (isPageRepeating && offset > 0) offset - 1 else offset
+        return payments.drop(start).take(limit)
+    }
+
     override suspend fun disconnect() {
         disconnectCount++
         disconnectFailure?.let { throw it }

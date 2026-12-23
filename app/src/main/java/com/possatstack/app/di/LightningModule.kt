@@ -3,10 +3,12 @@ package com.possatstack.app.di
 import android.content.Context
 import com.possatstack.app.BuildConfig
 import com.possatstack.app.wallet.dollar.StablecoinConnector
+import com.possatstack.app.wallet.history.WalletHistory
 import com.possatstack.app.wallet.lightning.LightningEngine
 import com.possatstack.app.wallet.lightning.breez.BreezAccess
 import com.possatstack.app.wallet.lightning.breez.BreezConnector
 import com.possatstack.app.wallet.lightning.breez.BreezExchangeRateProvider
+import com.possatstack.app.wallet.lightning.breez.BreezHistory
 import com.possatstack.app.wallet.lightning.breez.BreezLightningEngine
 import com.possatstack.app.wallet.lightning.breez.BreezPayoutConnector
 import com.possatstack.app.wallet.lightning.breez.BreezSettings
@@ -27,6 +29,10 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class LightningModule {
+    @Binds
+    @Singleton
+    internal abstract fun bindWalletHistory(impl: BreezHistory): WalletHistory
+
     @Binds
     @Singleton
     internal abstract fun bindLightningEngine(impl: BreezLightningEngine): LightningEngine

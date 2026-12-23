@@ -54,7 +54,7 @@ internal object BreezEventMapper {
             )
         }
 
-    private fun toKeptIn(status: ConversionStatus): KeptIn =
+    fun toKeptIn(status: ConversionStatus): KeptIn =
         when (status) {
             ConversionStatus.COMPLETED -> KeptIn.DOLLAR
             ConversionStatus.PENDING -> KeptIn.CONVERTING
