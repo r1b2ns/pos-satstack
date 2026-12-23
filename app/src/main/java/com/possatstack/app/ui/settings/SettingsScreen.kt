@@ -83,12 +83,6 @@ fun SettingsScreen(
                 subtitle = stringResource(R.string.payouts_subtitle),
                 onClick = { onNavigate(AppDestination.PayoutHistory) },
             )
-            HorizontalDivider(color = PosLine)
-            SettingsRow(
-                title = stringResource(R.string.settings_fiat),
-                subtitle = stringResource(R.string.settings_fiat_subtitle),
-                tag = comingSoon,
-            )
         }
 
         SectionTitle(stringResource(R.string.wallet))

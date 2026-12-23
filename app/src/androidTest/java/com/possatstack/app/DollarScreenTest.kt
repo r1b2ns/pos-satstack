@@ -34,6 +34,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.io.File
 import java.io.FileOutputStream
+import java.math.BigDecimal
 
 class DollarScreenTest {
     @get:Rule
@@ -68,7 +69,7 @@ class DollarScreenTest {
             DollarViewModel(
                 connector,
                 engine,
-                FakeExchangeRateProvider(),
+                FakeExchangeRateProvider().apply { dollarPrice = BigDecimal("45500") },
                 fakeSendCoordinator(engine),
                 fakePayoutCoordinator(),
                 settings,

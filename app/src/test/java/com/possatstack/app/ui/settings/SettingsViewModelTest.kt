@@ -30,7 +30,7 @@ class SettingsViewModelTest {
     @Test
     fun `saves the store name without extra spaces`() {
         assertTrue(viewModel.saveStore("  Padaria da Esquina "))
-        assertEquals(StoreProfile("Padaria da Esquina", CurrencyCode.BRL), viewModel.profile.value)
+        assertEquals(StoreProfile("Padaria da Esquina", CurrencyCode.USD), viewModel.profile.value)
     }
 
     @Test

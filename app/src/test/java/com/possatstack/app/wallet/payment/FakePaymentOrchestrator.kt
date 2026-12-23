@@ -42,7 +42,7 @@ class FakePaymentOrchestrator : PaymentOrchestrator {
                 payload = ChargePayload.LightningInvoice("lnbcfake$createCount"),
                 createdAtEpochMs = createdAtEpochMs,
                 fiatAmount = amount,
-                rate = ExchangeRate(CurrencyCode.BRL, BigDecimal(1_000_000), "fake", createdAtEpochMs),
+                rate = ExchangeRate(CurrencyCode.USD, BigDecimal(1_000_000), "fake", createdAtEpochMs),
                 expiresAtEpochMs = createdAtEpochMs + EXPIRY_MS,
             )
         charges[id] = charge

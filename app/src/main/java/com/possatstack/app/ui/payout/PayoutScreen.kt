@@ -51,7 +51,6 @@ import com.possatstack.app.ui.components.PrimaryButton
 import com.possatstack.app.ui.components.StatusTag
 import com.possatstack.app.ui.components.TagTone
 import com.possatstack.app.ui.components.dollarText
-import com.possatstack.app.ui.components.fiatText
 import com.possatstack.app.ui.components.satsText
 import com.possatstack.app.ui.scanqrcode.ScanQRCodeScreen
 import com.possatstack.app.ui.security.DeviceUnlock
@@ -325,7 +324,6 @@ private fun ReceivesCard(
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
             )
-            state.receivesFiat?.let { Text(text = fiatText(it), fontSize = 15.sp, color = PosMuted) }
         }
     }
 }

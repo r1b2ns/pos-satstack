@@ -62,7 +62,7 @@
 
     <!-- Welcome carousel -->
     <string name="welcome_step1_title">Get paid by anyone in the world</string>
-    <string name="welcome_step1_description">Your customers pay with any Lightning wallet. You see everything in reais.</string>
+    <string name="welcome_step1_description">Your customers pay with any Lightning wallet. You see everything in dollars.</string>
     <string name="welcome_step2_title">The money is yours</string>
     <string name="welcome_step2_description">The keys stay on this device. No account, no registration and no monthly fee.</string>
     <string name="welcome_step3_title">Install and charge</string>
@@ -149,8 +149,6 @@
     <string name="settings_conversion">Conversion (optional)</string>
     <string name="settings_dollar">Keep in dollars</string>
     <string name="settings_dollar_subtitle">Each sale becomes digital dollars</string>
-    <string name="settings_fiat">Receive in reais</string>
-    <string name="settings_fiat_subtitle">Withdraw through a partner of your choice</string>
     <string name="settings_store">Store</string>
     <string name="settings_store_name">Name and currency</string>
     <string name="settings_cashier">Cashier mode</string>
@@ -182,7 +180,7 @@
     <string name="your_store">Your store</string>
     <string name="store_name">Store name</string>
     <string name="store_currency">Currency</string>
-    <string name="store_currency_brl">Brazilian real (R$)</string>
+    <string name="store_currency_usd">US dollar (US$)</string>
     <string name="store_currency_hint">Other currencies are coming soon.</string>
     <string name="store_custody_hint">The wallet is yours: the keys stay on this device. Nobody else can move your money.</string>
     <string name="start_charging">Start charging</string>

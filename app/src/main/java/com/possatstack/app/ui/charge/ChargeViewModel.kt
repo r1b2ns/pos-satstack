@@ -40,7 +40,7 @@ class ChargeViewModel
                 get() = amount.minorUnits > 0 && !isCreating
         }
 
-        private val currency = settings.profile.value?.currency ?: CurrencyCode.BRL
+        private val currency = settings.profile.value?.currency ?: CurrencyCode.DEFAULT
         private var rate: ExchangeRate? = null
         private var rateJob: Job? = null
         private var salesJob: Job? = null

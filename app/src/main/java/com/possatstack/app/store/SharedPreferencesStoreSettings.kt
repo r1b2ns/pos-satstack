@@ -40,8 +40,7 @@ class SharedPreferencesStoreSettings
 
         private fun readProfile(): StoreProfile? {
             val name = preferences.getString(KEY_NAME, null) ?: return null
-            val currency = preferences.getString(KEY_CURRENCY, null) ?: return null
-            return StoreProfile(name, CurrencyCode(currency))
+            return StoreProfile(name, CurrencyCode.supportedOrDefault(preferences.getString(KEY_CURRENCY, null)))
         }
 
         private companion object {

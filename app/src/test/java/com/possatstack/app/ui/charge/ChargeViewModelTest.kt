@@ -60,7 +60,7 @@ class ChargeViewModelTest {
 
     private fun ChargeViewModel.cents() = state.value.amount.minorUnits
 
-    private fun brl(cents: Long) = FiatAmount(cents, CurrencyCode.BRL)
+    private fun usd(cents: Long) = FiatAmount(cents, CurrencyCode.USD)
 
     private fun failWith(error: Exception) {
         orchestrator.createChargeResult = Result.failure(error)
@@ -70,7 +70,7 @@ class ChargeViewModelTest {
     fun `digits enter as cents`() {
         val viewModel = newViewModel()
         viewModel.type("0500")
-        assertEquals(brl(500), viewModel.state.value.amount)
+        assertEquals(usd(500), viewModel.state.value.amount)
     }
 
     @Test
@@ -106,7 +106,7 @@ class ChargeViewModelTest {
             val viewModel = newViewModel()
             viewModel.type("500")
             advanceUntilIdle()
-            assertEquals(893L, viewModel.state.value.estimatedSats)
+            assertEquals(5_000L, viewModel.state.value.estimatedSats)
             viewModel.clearAmount()
             assertNull(viewModel.state.value.estimatedSats)
         }
@@ -132,7 +132,7 @@ class ChargeViewModelTest {
             viewModel.createCharge { createdId = it }
             advanceUntilIdle()
 
-            assertEquals(listOf(Triple(PaymentMethod.Lightning, brl(500), "Coffee")), orchestrator.createRequests)
+            assertEquals(listOf(Triple(PaymentMethod.Lightning, usd(500), "Coffee")), orchestrator.createRequests)
             assertNotNull(createdId)
             assertEquals(0L, viewModel.cents())
             assertEquals("", viewModel.state.value.memo)
@@ -242,12 +242,12 @@ class ChargeViewModelTest {
         runTest {
             val viewModel = newViewModel()
             advanceUntilIdle()
-            assertEquals(brl(0), viewModel.state.value.todayTotal)
+            assertEquals(usd(0), viewModel.state.value.todayTotal)
 
             val now = System.currentTimeMillis()
-            records.save(ChargeRecord("ln-1", 500L, "BRL", "560000", "fake", now, now))
+            records.save(ChargeRecord("ln-1", 500L, "USD", "100000", "fake", now, now))
             engine.emit(LightningEvent.PaymentReceived("payment-1", "ln-1", 893L, now))
             advanceUntilIdle()
-            assertEquals(brl(500), viewModel.state.value.todayTotal)
+            assertEquals(usd(500), viewModel.state.value.todayTotal)
         }
 }

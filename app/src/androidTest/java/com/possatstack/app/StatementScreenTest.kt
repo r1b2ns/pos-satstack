@@ -98,8 +98,8 @@ class StatementScreenTest {
     private fun fill() =
         runBlocking {
             val conversion = MovementConversion(sats(2_330L), micros(1_050_000L), listOf(sats(5L)))
-            charges.save(ChargeRecord("lnbc-a", 600L, "BRL", "257557", "fake", now, now))
-            charges.save(ChargeRecord("lnbc-b", 100L, "BRL", "257557", "fake", now, now))
+            charges.save(ChargeRecord("lnbc-a", 106L, "USD", "45436", "fake", now, now))
+            charges.save(ChargeRecord("lnbc-b", 18L, "USD", "45436", "fake", now, now))
             history.movements += movement("a", amount = sats(2_330L), at = now, conversion = conversion)
             history.movements += movement("b", amount = sats(388L), at = now - 1).copy(keptIn = KeptIn.BITCOIN)
             history.movements +=
@@ -109,7 +109,7 @@ class StatementScreenTest {
                     at = now - 2,
                     conversion = MovementConversion(sats(2_718L), micros(1_220_000L), listOf(micros(3_000L))),
                 )
-            sends.records += sendRecord("d", SendStatus.SENT, minorUnits = 1_000L)
+            sends.records += sendRecord("d", SendStatus.SENT, minorUnits = 176L)
             history.movements +=
                 movement("d", MovementKind.LIGHTNING_SENT, sats(3_880L), now - DAY, fee = sats(12L))
             payouts.records += payoutRecord("e", PayoutStatus.DELIVERING, createdAt = now - DAY)

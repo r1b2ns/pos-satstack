@@ -29,9 +29,9 @@ class ChargeDetailsViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val orchestrator = FakePaymentOrchestrator()
-    private val fiveReais = FiatAmount(500, CurrencyCode.BRL)
+    private val fiveDollars = FiatAmount(500, CurrencyCode.USD)
 
-    private suspend fun newCharge() = orchestrator.createCharge(PaymentMethod.Lightning, fiveReais, "Coffee")
+    private suspend fun newCharge() = orchestrator.createCharge(PaymentMethod.Lightning, fiveDollars, "Coffee")
 
     private fun TestScope.newViewModel(charge: Charge) =
         ChargeDetailsViewModel(
@@ -90,8 +90,8 @@ class ChargeDetailsViewModelTest {
             viewModel.retry { retriedId = it }
             advanceUntilIdle()
 
-            assertEquals(Triple(PaymentMethod.Lightning, fiveReais, "Coffee"), orchestrator.createRequests.last())
-            assertEquals(fiveReais, orchestrator.getCharge(requireNotNull(retriedId))?.fiatAmount)
+            assertEquals(Triple(PaymentMethod.Lightning, fiveDollars, "Coffee"), orchestrator.createRequests.last())
+            assertEquals(fiveDollars, orchestrator.getCharge(requireNotNull(retriedId))?.fiatAmount)
         }
 
     @Test
@@ -120,7 +120,7 @@ class ChargeDetailsViewModelTest {
     fun `the receipt has the store and the payment time`() =
         runTest {
             val charge = newCharge()
-            val settings = FakeStoreSettings(StoreProfile("Padaria", CurrencyCode.BRL))
+            val settings = FakeStoreSettings(StoreProfile("Padaria", CurrencyCode.USD))
             val viewModel = ChargePaidViewModel(orchestrator, settings, charge.id)
             runCurrent()
             assertNull(viewModel.state.value.paidAtEpochMs)

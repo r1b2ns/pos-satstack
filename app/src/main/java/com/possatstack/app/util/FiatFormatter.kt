@@ -9,6 +9,7 @@ import java.util.Currency
 import java.util.Locale
 
 object FiatFormatter {
+    private const val DOLLAR_SYMBOL = "US$"
     private val BRAZIL = Locale("pt", "BR")
 
     fun format(amount: FiatAmount): String = "${symbol(amount.currency)} ${formatNumber(amount)}"
@@ -23,7 +24,12 @@ object FiatFormatter {
         currency: CurrencyCode,
     ): String = "${symbol(currency)} ${number(currency, price.setScale(0, RoundingMode.HALF_UP), 0)}"
 
-    fun symbol(currency: CurrencyCode): String = Currency.getInstance(currency.value).getSymbol(localeOf(currency))
+    fun symbol(currency: CurrencyCode): String =
+        if (currency == CurrencyCode.USD) {
+            DOLLAR_SYMBOL
+        } else {
+            Currency.getInstance(currency.value).getSymbol(localeOf(currency))
+        }
 
     private fun number(
         currency: CurrencyCode,

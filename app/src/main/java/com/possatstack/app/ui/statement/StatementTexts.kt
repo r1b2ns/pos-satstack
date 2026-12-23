@@ -85,7 +85,7 @@ private fun StatementEntry.saleNote(): String? {
 internal fun StatementEntry.mainAmount(): String {
     val conversion = movement?.conversion
     if (type == EntryType.CONVERSION && conversion != null) return amountText(conversion.to)
-    val text = fiat?.let { fiatText(it) } ?: amountText(amount)
+    val text = chargedText()
     return when {
         type == EntryType.CONVERSION || type == EntryType.CONVERSION_RETURNED -> text
         isIncoming -> stringResource(R.string.statement_plus, text)
@@ -98,10 +98,13 @@ internal fun StatementEntry.secondAmount(): String? {
     val conversion = movement?.conversion
     return when {
         type == EntryType.CONVERSION && conversion != null -> amountText(conversion.from)
-        fiat != null -> amountText(amount)
+        fiat != null -> amountText(amount).takeIf { it != chargedText() }
         else -> null
     }
 }
+
+@Composable
+private fun StatementEntry.chargedText(): String = fiat?.let { fiatText(it) } ?: amountText(amount)
 
 @Composable
 internal fun amountText(amount: MovementAmount): String =
@@ -118,8 +121,7 @@ internal fun amountText(amount: MovementAmount): String =
 
 @Composable
 internal fun totalText(total: StatementTotal): String {
-    val fiat = total.fiat?.let { fiatText(it) }
     val dollars = total.dollars.takeIf { it > DollarAmount.ZERO }?.let { amountText(MovementAmount.Dollar(it)) }
     val sats = total.sats.takeIf { it > 0 }?.let { satsText(it) }
-    return listOfNotNull(fiat, dollars, sats).joinToString(" + ").ifEmpty { satsText(0) }
+    return listOfNotNull(dollars, sats).joinToString(" + ").ifEmpty { satsText(0) }
 }

@@ -318,4 +318,14 @@ private fun reviewAmountText(review: SendReview): String =
 internal fun amountWithSats(
     amount: FiatAmount?,
     sats: Long,
-): String = if (amount == null) satsText(sats) else "${fiatText(amount)} (${satsText(sats)})"
+): String {
+    if (amount == null) return satsText(sats)
+    val isBelowOneCent = amount.minorUnits == 0L && sats > 0
+    val value =
+        if (isBelowOneCent) {
+            stringResource(R.string.statement_less_than, fiatText(amount.copy(minorUnits = 1L)))
+        } else {
+            fiatText(amount)
+        }
+    return "$value (${satsText(sats)})"
+}

@@ -105,7 +105,7 @@ class SendScreensTest {
     init {
         val expiresAt = System.currentTimeMillis() + 600_000L
         engine.addReceived(LightningPayment("sale", "ln-sale", 3_000L, "Café", System.currentTimeMillis()))
-        charges.records += ChargeRecord("ln-sale", 1_680L, "BRL", "560000", "fake", 0L, 0L)
+        charges.records += ChargeRecord("ln-sale", 300L, "USD", "100000", "fake", 0L, 0L)
         engine.targets[CODE] = SendTarget.Invoice("lnbc500", 500L, "Fornecedor de pão", expiresAt)
     }
 
@@ -183,8 +183,9 @@ class SendScreensTest {
     fun invoiceIsReviewedUnlockedAndSent() {
         showApp()
         scan()
-        val button = string(R.string.send_amount, "R$ 2,80")
+        val button = string(R.string.send_amount, "US$ 0,50")
         waitFor(button)
+        waitFor("< US$ 0,01 (3 sats)")
         shot("review")
         compose.onNodeWithText(button).assertIsEnabled().performClick()
         waitFor(string(R.string.send_status_sent))
@@ -202,7 +203,7 @@ class SendScreensTest {
         scan()
         waitFor(string(R.string.send_open_lock_settings))
         shot("no-lock")
-        compose.onNodeWithText(string(R.string.send_amount, "R$ 2,80")).assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.send_amount, "US$ 0,50")).assertDoesNotExist()
         assertTrue(engine.sendCalls.isEmpty())
     }
 
@@ -211,7 +212,7 @@ class SendScreensTest {
         unlock.succeeds = false
         showApp()
         scan()
-        val button = string(R.string.send_amount, "R$ 2,80")
+        val button = string(R.string.send_amount, "US$ 0,50")
         waitFor(button)
         compose.onNodeWithText(button).performClick()
         compose.waitForIdle()
@@ -225,7 +226,7 @@ class SendScreensTest {
         engine.targets[CODE] = SendTarget.Invoice("lnbc3000", 3_000L, null, System.currentTimeMillis() + 600_000L)
         showApp()
         scan()
-        val button = string(R.string.send_amount, "R$ 16,80")
+        val button = string(R.string.send_amount, "US$ 3,00")
         waitFor(button)
         compose.onNodeWithText(button).assertIsNotEnabled()
         shot("missing-funds")
@@ -236,7 +237,7 @@ class SendScreensTest {
         engine.onSend = { SendState(SendStatus.PENDING, 3L) }
         showApp()
         scan()
-        val button = string(R.string.send_amount, "R$ 2,80")
+        val button = string(R.string.send_amount, "US$ 0,50")
         waitFor(button)
         compose.onNodeWithText(button).performClick()
         waitFor(string(R.string.send_status_pending))
@@ -249,14 +250,14 @@ class SendScreensTest {
         engine.onSend = { throw WalletError.SendRejected(WalletError.FeeChanged) }
         showApp()
         scan()
-        val button = string(R.string.send_amount, "R$ 2,80")
+        val button = string(R.string.send_amount, "US$ 0,50")
         waitFor(button)
         compose.onNodeWithText(button).performClick()
         waitFor(string(R.string.send_failed_fee))
         shot("fee-changed")
         engine.sendFeeSats = 9L
         compose.onNodeWithText(string(R.string.try_again)).performClick()
-        waitFor("R$ 0,05 (9 sats)")
+        waitFor("US$ 0,01 (9 sats)")
     }
 
     @Test
@@ -266,7 +267,7 @@ class SendScreensTest {
         scan()
         waitFor(string(R.string.send_continue))
         compose.onNodeWithText(string(R.string.send_continue)).assertIsNotEnabled()
-        listOf("5", "6", "0").forEach { compose.onNodeWithText(it).performClick() }
+        listOf("2", "5", "0").forEach { compose.onNodeWithText(it).performClick() }
         shot("amount")
         compose.onNodeWithText(string(R.string.send_everything)).performClick()
         waitFor("ana@loja.com")
@@ -291,7 +292,7 @@ class SendScreensTest {
         compose.onNodeWithText(string(R.string.send_continue)).performClick()
         waitFor(string(R.string.refund_review))
         shot("refund-review")
-        compose.onNodeWithText(string(R.string.send_amount, "R$ 16,80")).performClick()
+        compose.onNodeWithText(string(R.string.send_amount, "US$ 3,00")).performClick()
         waitFor(string(R.string.send_status_sent))
         screen = Screen.Sale
         waitFor(string(R.string.sale_refunded))

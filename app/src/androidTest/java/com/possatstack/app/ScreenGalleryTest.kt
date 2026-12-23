@@ -38,6 +38,8 @@ import com.possatstack.app.ui.charge.ChargePaidViewModel
 import com.possatstack.app.ui.charge.ChargeResult
 import com.possatstack.app.ui.charge.ChargeScreen
 import com.possatstack.app.ui.charge.ChargeViewModel
+import com.possatstack.app.ui.dollar.DollarScreen
+import com.possatstack.app.ui.dollar.DollarViewModel
 import com.possatstack.app.ui.onboarding.OnboardingSetupScreen
 import com.possatstack.app.ui.onboarding.StoreSetupScreen
 import com.possatstack.app.ui.onboarding.WelcomeCarouselScreen
@@ -52,6 +54,7 @@ import com.possatstack.app.ui.theme.PosTheme
 import com.possatstack.app.ui.wallet.WalletScreen
 import com.possatstack.app.ui.wallet.WalletViewModel
 import com.possatstack.app.ui.wallet.seedphrase.SeedPhraseWarningScreen
+import com.possatstack.app.util.FiatFormatter
 import com.possatstack.app.wallet.FakeOnChainWalletEngine
 import com.possatstack.app.wallet.WalletError
 import com.possatstack.app.wallet.dollar.DollarAmount
@@ -87,17 +90,21 @@ import org.junit.Rule
 import org.junit.Test
 import java.io.File
 import java.io.FileOutputStream
+import java.math.BigDecimal
 
 class ScreenGalleryTest {
     @get:Rule
     val compose = createComposeRule()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val isPortuguese = context.resources.configuration.locales[0].language == "pt"
+    private val storeName = if (isPortuguese) "Padaria Exemplo" else "Corner Bakery"
+    private val table = if (isPortuguese) "Mesa 4" else "Table 4"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val engine = FakeLightningEngine()
-    private val rates = FakeExchangeRateProvider()
+    private val rates = FakeExchangeRateProvider().apply { dollarPrice = BigDecimal("50000") }
     private val records = FakeChargeRecordStore()
-    private val settings = FakeStoreSettings(StoreProfile("Padaria Exemplo", CurrencyCode.BRL))
+    private val settings = FakeStoreSettings(StoreProfile(storeName, CurrencyCode.USD))
     private val connector = FakeStablecoinConnector(DollarState.Available(isOn = true))
     private val orchestrator =
         DefaultPaymentOrchestrator(engine, rates, records, scope)
@@ -112,6 +119,8 @@ class ScreenGalleryTest {
         id: Int,
         vararg arguments: Any,
     ) = context.resources.getString(id, *arguments)
+
+    private fun usd(cents: Long) = FiatFormatter.format(FiatAmount(cents, CurrencyCode.USD))
 
     private fun waitFor(text: String) =
         compose.waitUntil(6_000L) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
@@ -131,7 +140,7 @@ class ScreenGalleryTest {
         PosTheme(darkTheme = false, dynamicColor = false) {
             Column(Modifier.requiredSize(360.dp, 640.dp).background(Color.White).testTag("root")) {
                 if (title != null || tab != null) {
-                    PosTopBar(title?.let { stringResource(it) } ?: "Padaria Exemplo", tab == null, onBack = {})
+                    PosTopBar(title?.let { stringResource(it) } ?: storeName, tab == null, onBack = {})
                 }
                 Box(Modifier.weight(1f).fillMaxSize()) { content() }
                 if (tab != null) PosBottomBar(tab, onSelect = {})
@@ -141,7 +150,7 @@ class ScreenGalleryTest {
 
     private fun charge(memo: String? = null): Charge =
         runBlocking {
-            (creator.create(FiatAmount(2_450L, CurrencyCode.BRL), memo) as ChargeResult.Created).charge
+            (creator.create(FiatAmount(850L, CurrencyCode.USD), memo) as ChargeResult.Created).charge
         }
 
     private fun showCharge(id: String) =
@@ -156,16 +165,22 @@ class ScreenGalleryTest {
 
     private fun fillSales() =
         runBlocking {
+            fillSmallSale()
             val now = System.currentTimeMillis()
-            val conversion = MovementConversion(sats(4_375L), micros(4_350_000L), listOf(sats(13L)))
+            val conversion = MovementConversion(sats(17_000L), micros(8_460_000L), listOf(sats(51L)))
             engine.addReceived(
-                LightningPayment("pay-1", "lnbcfakea", 4_375L, "Mesa 4", now, KeptIn.DOLLAR, conversion),
+                LightningPayment("pay-1", "lnbcfakea", 17_000L, table, now, KeptIn.DOLLAR, conversion),
             )
-            engine.addReceived(LightningPayment("pay-2", "lnbcfakeb", 1_250L, null, now - 1, KeptIn.BITCOIN))
-            records.save(ChargeRecord("lnbcfakea", 2_450L, "BRL", "560000", "fake", now, now))
-            records.save(ChargeRecord("lnbcfakeb", 700L, "BRL", "560000", "fake", now, now))
-            connector.dollars = DollarAmount(4_350_000L)
+            records.save(ChargeRecord("lnbcfakea", 850L, "USD", "50000", "fake", now, now))
+            connector.dollars = DollarAmount(8_460_000L)
+            engine.convertedSats = 17_000L
         }
+
+    private suspend fun fillSmallSale() {
+        val at = System.currentTimeMillis() - 1
+        engine.addReceived(LightningPayment("pay-2", "lnbcfakeb", 1_000L, null, at, KeptIn.BITCOIN))
+        records.save(ChargeRecord("lnbcfakeb", 50L, "USD", "50000", "fake", at, at))
+    }
 
     @Test
     fun onboardingWelcome() {
@@ -188,13 +203,16 @@ class ScreenGalleryTest {
 
     @Test
     fun chargeKeypad() {
-        fillSales()
+        runBlocking { fillSmallSale() }
         val viewModel = ChargeViewModel(creator, rates, sales, settings)
         show(tab = MainTab.CHARGE) { ChargeScreen({}, {}, viewModel) }
         waitFor(string(R.string.charge_enter_amount))
         shot("charge-empty")
-        listOf("2", "4", "5", "0").forEach { compose.onNodeWithText(it).performClick() }
-        waitFor(string(R.string.charge_amount, "R$ 24,50"))
+        listOf("8" to 8L, "5" to 85L, "0" to 850L).forEachIndexed { index, (digit, cents) ->
+            compose.onNodeWithText(digit).performClick()
+            waitFor(string(R.string.charge_amount, usd(cents)))
+            shot("charge-typing-${index + 1}")
+        }
         shot("charge-typed")
     }
 
@@ -204,7 +222,7 @@ class ScreenGalleryTest {
         val viewModel = ChargeViewModel(creator, rates, sales, settings)
         show(tab = MainTab.CHARGE) { ChargeScreen({}, {}, viewModel) }
         listOf("5", "0", "0").forEach { compose.onNodeWithText(it).performClick() }
-        compose.onNodeWithText(string(R.string.charge_amount, "R$ 5,00")).performClick()
+        compose.onNodeWithText(string(R.string.charge_amount, usd(500L))).performClick()
         waitFor(string(R.string.problem_network_title))
         shot("charge-offline")
     }
@@ -226,7 +244,7 @@ class ScreenGalleryTest {
 
     @Test
     fun chargePaid() {
-        val charge = charge("Mesa 4")
+        val charge = charge(table)
         val invoice = (charge.payload as ChargePayload.LightningInvoice).bolt11
         val viewModel = ChargePaidViewModel(orchestrator, settings, charge.id)
         show { ChargePaidScreen(onNewCharge = {}, viewModel = viewModel) }
@@ -244,8 +262,19 @@ class ScreenGalleryTest {
         fillSales()
         val viewModel = SalesViewModel(sales)
         show(R.string.sales_title, MainTab.SALES) { SalesScreen({}, {}, viewModel) }
-        waitFor("Mesa 4")
+        waitFor(table)
         shot("sales-list")
+    }
+
+    @Test
+    fun dollarKept() {
+        fillSales()
+        settings.setBackupConfirmed(true)
+        val viewModel =
+            DollarViewModel(connector, engine, rates, fakeSendCoordinator(engine), fakePayoutCoordinator(), settings)
+        show(R.string.settings_dollar) { DollarScreen(onBackup = {}, onWithdraw = {}, viewModel = viewModel) }
+        waitFor(usd(846L))
+        shot("dollar-kept")
     }
 
     @Test

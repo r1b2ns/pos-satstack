@@ -1,6 +1,5 @@
 package com.possatstack.app.statement
 
-import com.possatstack.app.store.StoreSettings
 import com.possatstack.app.wallet.dollar.DollarAmount
 import com.possatstack.app.wallet.dollar.StablecoinConnector
 import com.possatstack.app.wallet.dollar.balanceOrNull
@@ -53,12 +52,11 @@ data class StatementEntry(
 )
 
 data class StatementTotal(
-    val fiat: FiatAmount? = null,
     val dollars: DollarAmount = DollarAmount.ZERO,
     val sats: Long = 0,
 ) {
     val isEmpty: Boolean
-        get() = (fiat == null || fiat.minorUnits == 0L) && dollars == DollarAmount.ZERO && sats == 0L
+        get() = dollars == DollarAmount.ZERO && sats == 0L
 }
 
 data class Statement(
@@ -78,7 +76,6 @@ class StatementRepository internal constructor(
     private val charges: ChargeRecordStore,
     private val sends: SendCoordinator,
     private val payouts: PayoutCoordinator,
-    private val settings: StoreSettings,
     private val now: () -> Long,
     private val zone: () -> ZoneId,
 ) {
@@ -90,7 +87,6 @@ class StatementRepository internal constructor(
         charges: ChargeRecordStore,
         sends: SendCoordinator,
         payouts: PayoutCoordinator,
-        settings: StoreSettings,
     ) : this(
         history = history,
         engine = engine,
@@ -98,7 +94,6 @@ class StatementRepository internal constructor(
         charges = charges,
         sends = sends,
         payouts = payouts,
-        settings = settings,
         now = System::currentTimeMillis,
         zone = ZoneId::systemDefault,
     )
@@ -246,17 +241,16 @@ class StatementRepository internal constructor(
         ) + movement?.conversion?.fees.orEmpty()
 
     private fun total(parts: List<Pair<FiatAmount?, MovementAmount>>): StatementTotal {
-        val currency = settings.profile.value?.currency ?: CurrencyCode.BRL
-        var minorUnits = 0L
         var change = BalanceChange()
         parts.forEach { (fiat, amount) ->
             when {
-                fiat != null && fiat.currency == currency -> minorUnits += fiat.minorUnits
+                fiat != null && fiat.currency == CurrencyCode.USD ->
+                    change += BalanceChange(dollars = DollarAmount.ofCents(fiat.minorUnits))
                 amount is MovementAmount.Bitcoin -> change += BalanceChange(sats = amount.sats)
                 amount is MovementAmount.Dollar -> change += BalanceChange(dollars = amount.amount)
             }
         }
-        return StatementTotal(FiatAmount(minorUnits, currency).takeIf { minorUnits > 0 }, change.dollars, change.sats)
+        return StatementTotal(change.dollars, change.sats)
     }
 
     private fun unexplained(

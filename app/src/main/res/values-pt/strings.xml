@@ -37,7 +37,7 @@
     <string name="import_wallet">Restaurar carteira</string>
     <string name="paste">Colar</string>
     <string name="welcome_step1_title">Receba de qualquer pessoa do mundo</string>
-    <string name="welcome_step1_description">Seus clientes pagam com qualquer carteira Lightning. Você vê tudo em reais.</string>
+    <string name="welcome_step1_description">Seus clientes pagam com qualquer carteira Lightning. Você vê tudo em dólar.</string>
     <string name="welcome_step2_title">O dinheiro é seu</string>
     <string name="welcome_step2_description">As chaves ficam neste aparelho. Sem conta, sem cadastro e sem mensalidade.</string>
     <string name="welcome_step3_title">Instalou, cobrou</string>
@@ -118,8 +118,6 @@
     <string name="settings_conversion">Conversão (opcional)</string>
     <string name="settings_dollar">Guardar em dólar</string>
     <string name="settings_dollar_subtitle">Cada venda vira dólar digital</string>
-    <string name="settings_fiat">Receber em reais</string>
-    <string name="settings_fiat_subtitle">Sacar por um parceiro escolhido por você</string>
     <string name="settings_store">Loja</string>
     <string name="settings_store_name">Nome e moeda</string>
     <string name="settings_cashier">Modo caixa</string>
@@ -151,7 +149,7 @@
     <string name="your_store">Sua loja</string>
     <string name="store_name">Nome da loja</string>
     <string name="store_currency">Moeda</string>
-    <string name="store_currency_brl">Real brasileiro (R$)</string>
+    <string name="store_currency_usd">Dólar americano (US$)</string>
     <string name="store_currency_hint">Outras moedas em breve.</string>
     <string name="store_custody_hint">A carteira é sua: as chaves ficam neste aparelho. Ninguém mais consegue mexer no seu dinheiro.</string>
     <string name="start_charging">Começar a cobrar</string>
@@ -255,7 +253,7 @@
     <string name="dollar_backup_action">Fazer backup agora</string>
     <string name="dollar_intro_title">Suas vendas viram dólar digital</string>
     <string name="dollar_intro_what">Você continua cobrando em Lightning. Depois de cada pagamento, o bitcoin é trocado por USDB, um dólar digital que fica nesta carteira.</string>
-    <string name="dollar_intro_real">O valor acompanha o dólar, não o real.</string>
+    <string name="dollar_intro_real">O valor acompanha o dólar, não a moeda do seu país.</string>
     <string name="dollar_intro_risk">A empresa que emite o USDB pode bloquear saldos, e a troca depende de empresas de fora. Se elas pararem, você continua vendendo e recebe em bitcoin.</string>
     <string name="dollar_in_bitcoin_now">Em bitcoin agora</string>
     <string name="dollar_becomes">Vira</string>

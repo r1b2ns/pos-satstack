@@ -10,5 +10,9 @@ value class CurrencyCode(val value: String) {
     companion object {
         val BRL = CurrencyCode("BRL")
         val USD = CurrencyCode("USD")
+        val DEFAULT = USD
+        private val SUPPORTED = setOf(USD)
+
+        fun supportedOrDefault(value: String?): CurrencyCode = SUPPORTED.firstOrNull { it.value == value } ?: DEFAULT
     }
 }

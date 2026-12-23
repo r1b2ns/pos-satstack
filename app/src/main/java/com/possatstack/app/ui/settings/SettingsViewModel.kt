@@ -31,7 +31,7 @@ class SettingsViewModel
         fun saveStore(name: String): Boolean {
             val trimmed = name.trim()
             if (trimmed.isEmpty()) return false
-            settings.saveProfile(StoreProfile(trimmed.take(MAX_NAME_LENGTH), CurrencyCode.BRL))
+            settings.saveProfile(StoreProfile(trimmed.take(MAX_NAME_LENGTH), CurrencyCode.DEFAULT))
             return true
         }
 

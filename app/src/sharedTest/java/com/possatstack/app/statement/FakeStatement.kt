@@ -1,6 +1,5 @@
 package com.possatstack.app.statement
 
-import com.possatstack.app.store.FakeStoreSettings
 import com.possatstack.app.wallet.dollar.FakeStablecoinConnector
 import com.possatstack.app.wallet.history.FakeWalletHistory
 import com.possatstack.app.wallet.lightning.FakeLightningEngine
@@ -27,7 +26,6 @@ fun fakeStatementRepository(
     charges = charges,
     sends = fakeSendCoordinator(engine, sends),
     payouts = fakePayoutCoordinator(store = payouts),
-    settings = FakeStoreSettings(),
     now = now,
     zone = { ZoneId.of("America/Sao_Paulo") },
 )

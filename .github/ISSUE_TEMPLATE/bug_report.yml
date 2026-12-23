@@ -1,0 +1,60 @@
+name: Bug report
+description: Something in POS SatStack doesn't work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. **Never include your recovery phrase or an API key.** Nobody will ever ask for the phrase. If the bug is a security issue, report it privately instead (see SECURITY.md).
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect to happen, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Tap …
+        3. See …
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Charging
+        - Sales and refunds
+        - Statement
+        - Sending
+        - Keeping or withdrawing dollars
+        - Backup and restore
+        - Settings
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: POS SatStack version
+      description: The commit you built from.
+      placeholder: 3ed99b1
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and OS version
+      placeholder: Samsung Galaxy A15, Android 16
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots, error messages or logs
+      description: The error text from the app helps a lot. Review it first and remove anything you don't want to share, such as invoices, addresses and balances.

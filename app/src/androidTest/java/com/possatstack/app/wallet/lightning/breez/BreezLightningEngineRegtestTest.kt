@@ -81,13 +81,13 @@ class BreezLightningEngineRegtestTest {
         }
 
     @Test
-    fun readsTheRateInReais() =
+    fun readsTheRateInDollars() =
         runBlocking {
             val engine = newEngine()
             engine.start()
             withTimeout(TIMEOUT_MS) { engine.state.first { it == LightningEngineState.Ready } }
-            val rate = BreezExchangeRateProvider(engine).rate(CurrencyCode.BRL)
-            Log.i(TAG, "BRL rate ${rate.btcPrice}")
+            val rate = BreezExchangeRateProvider(engine).rate(CurrencyCode.USD)
+            Log.i(TAG, "USD rate ${rate.btcPrice}")
             assertTrue(rate.btcPrice.signum() > 0)
             engine.wipe()
         }

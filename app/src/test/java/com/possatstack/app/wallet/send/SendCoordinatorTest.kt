@@ -207,7 +207,7 @@ class SendCoordinatorTest {
     @Test
     fun `refuses expired, own and already paid invoices`() =
         runTest {
-            charges.records += ChargeRecord("lnbcmine", 1L, "BRL", "1", "fake", 0L, 0L)
+            charges.records += ChargeRecord("lnbcmine", 1L, "USD", "1", "fake", 0L, 0L)
             engine.targets["old"] = target.copy(expiresAtEpochMs = now)
             engine.targets["mine"] = target.copy(bolt11 = "LNBCMINE")
             engine.targets["paid"] = target.copy(bolt11 = "lnbcpaid")

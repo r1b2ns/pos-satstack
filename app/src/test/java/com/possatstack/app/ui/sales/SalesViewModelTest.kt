@@ -62,8 +62,8 @@ class SalesViewModelTest {
 
             val state = viewModel.state.value
             assertEquals(2_000L, state.balance?.sats)
-            assertEquals(FiatAmount(1_120, CurrencyCode.BRL), state.balance?.fiat)
-            assertEquals(FiatAmount(1_120, CurrencyCode.BRL), state.day?.total)
+            assertEquals(FiatAmount(200, CurrencyCode.USD), state.balance?.fiat)
+            assertEquals(FiatAmount(200, CurrencyCode.USD), state.day?.total)
             assertEquals(listOf("b", "a"), state.day?.sales?.map { it.id })
         }
 

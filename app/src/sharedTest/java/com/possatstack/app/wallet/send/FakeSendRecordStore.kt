@@ -52,6 +52,6 @@ fun sendRecord(
     updatedAtEpochMs = createdAt,
     status = status,
     minorUnits = minorUnits,
-    currency = minorUnits?.let { "BRL" },
+    currency = minorUnits?.let { "USD" },
     refundOf = refundOf,
 )

@@ -1,37 +1,84 @@
-# POS SatStack
+<h1 align="center">POS SatStack</h1>
 
-A point of sale for Android that receives Bitcoin over **Lightning**. The merchant types the price in reais, the customer scans a QR code with any Lightning wallet, and the payment arrives in seconds. Keeping the money in digital dollars is optional and starts turned off.
+<p align="center">
+  A free, open-source <b>Bitcoin point of sale for Android</b>, made for small merchants.<br />
+  Customers pay over the <b>Lightning Network</b>, and the value can be kept in <b>dollars</b>, converted automatically.
+</p>
 
-> **Status: in development.** There is no signed release yet. On mainnet the app moves real money: test with small amounts.
+<p align="center">
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84" alt="Android 8.0 or newer" />
+  <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF" alt="Kotlin and Jetpack Compose" />
+  <img src="https://img.shields.io/badge/Bitcoin-Lightning-F7931A" alt="Bitcoin Lightning Network" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license" /></a>
+</p>
 
-## How it works
+<p align="center">
+  <img src=".github/assets/social-preview.png" alt="POS SatStack: open-source Lightning point of sale for Android. Accept Bitcoin at your shop and keep the value in dollars" />
+</p>
 
-- **The wallet belongs to the merchant.** The keys are created and kept on the device. There is no account, no sign-up and no server of ours.
-- **No node to run.** Lightning comes from the [Breez SDK](https://sdk-doc-spark.breez.technology/) (Spark implementation), embedded in the app.
-- **Conversion is optional.** If it is off, slow or failing, charging keeps working.
-- **Never pays twice.** When the result of a payment is unknown, the app waits and checks. It does not retry on its own.
+<p align="center">
+  <img src=".github/assets/demo.gif" width="300" alt="POS SatStack demo: type the price, show the QR code, get paid and keep the value in dollars" />
+</p>
+
+> **Status: in development.** There is no signed release yet. On mainnet the app moves real money: test with small amounts. Receiving, sending and converting to dollars have been tried with real money. Paying from the dollar balance, withdrawing and converting back to bitcoin have not.
+
+## Why POS SatStack
+
+Accepting Bitcoin is attractive for a small shop: payments arrive in seconds, from customers anywhere in the world. The problem comes after the sale. If the price drops before the merchant uses the money, the profit on that sale can disappear.
+
+POS SatStack takes care of both parts:
+
+- **Simple to charge.** A keypad, a price in dollars and a QR code that any Lightning wallet can pay.
+- **Automatic dollars.** Turn on "Keep in dollars" once, and the app converts the sales that follow. Nothing to trade by hand.
+- **Your money stays yours.** The wallet is self-custodial and created on your device. There is no account, no sign-up and no server of ours.
+- **No extra fee from us.** You pay only the network and exchange costs.
+- **No node to run.** Lightning comes built in, through the [Breez SDK](https://sdk-doc-spark.breez.technology/) (Spark implementation).
+- **Open source, MIT-licensed.** Read the code, build it yourself, or send a fix.
+
+## How the dollar conversion works
+
+1. In Settings, open **Keep in dollars**. The app asks you to back up the recovery phrase and to have a screen lock.
+2. It shows how much will be converted and the estimated result. You confirm with the device unlock.
+3. From then on, each payment arrives in bitcoin and is exchanged for **USDB**, a dollar token on Spark, in the same wallet.
+4. When you want, withdraw as USDT or USDC to an address on another network, by hand or automatically.
+
+The option **starts turned off**, because it moves money and depends on outside companies. If the exchange is slow or fails, you keep charging and the sales stay in bitcoin until it works again.
+
+### What it does not protect you from
+
+Converting greatly reduces the exposure to the bitcoin price. It does not remove every risk:
+
+- **Before the exchange, the value still moves.** The bitcoin amount is fixed when the QR code is created, which is valid for 10 minutes, and the exchange happens after the payment, while the app is open.
+- **Small sales wait.** Below a minimum, about US$ 0.80 when measured in December 2026, sales stay in bitcoin until they add up to it.
+- **The exchange has a cost**, typically 0.3% to 0.5%. Withdrawing has its own cost, shown before you confirm.
+- **It follows the dollar, not your local currency.** If the dollar falls against it, your balance is worth less at home.
+- **USDB depends on its issuer**, which can freeze balances. Lightning balances and the exchange depend on Spark and Breez being available.
 
 ## Features
 
 | Area | What it does |
 |---|---|
-| Charge | Price in reais, invoice valid for 10 minutes, payment detected even if it arrives late |
+| Charge | Price in dollars, invoice valid for 10 minutes, payment detected even if it arrives late |
+| Keep in dollars | Exchanges sales for USDB automatically, through Stable Balance |
+| Withdraw | Sends the balance as USDT or USDC to another network, by hand or when the dollars reach a chosen amount |
 | Sales | Sales of the day, details of each sale, refunds |
+| Statement | Every movement of the wallet, including conversions, with totals checked against the balance |
 | Send | Pays Lightning invoices and Lightning addresses, showing the fee first |
-| Dollars (optional) | Turns each sale into USDB, a dollar token on Spark, through Stable Balance |
-| Withdraw (optional) | Sends the dollars as USDT or USDC to an address on another network, by hand or automatically |
-| Statement | Every movement of the wallet, with totals checked against the balance |
 | Backup | 12-word recovery phrase, confirmed with a short quiz |
 
-The interface is available in Portuguese and English.
+When the result of a payment is unknown, the app waits and checks. It does not retry on its own, to avoid paying twice.
 
-### On-chain is unplugged for now
+## Security
 
-The app started as an on-chain wallet. Those screens, the background sync, the notifications and the NFC permission were removed, and the app makes no on-chain network calls.
+- The recovery phrase is encrypted with AES-256-GCM under a key kept in the Android Keystore (StrongBox when available).
+- The screens that show or restore the phrase block screenshots and screen recording.
+- Sending, withdrawing and changing the dollar option ask for the device unlock. Automatic withdrawals ask only when you turn them on.
+- `allowBackup="false"` and the extraction rules keep wallet data out of cloud backup and device transfer.
+- Logs exist only in debug builds.
 
-`BdkOnChainEngine` stays because it creates, stores and restores the recovery phrase that Lightning uses. The chain backends, the PSBT signers and TAPSIGNER support stay in `wallet/chain` and `wallet/signer`, with their tests, but no screen reaches them. See [docs/architecture.md](docs/architecture.md) for how that part was wired.
+**Uninstalling the app or clearing its data deletes the wallet.** Only the recovery phrase brings the money back, and nobody can recover it for you.
 
-## Build
+## Build from source
 
 Requirements: JDK 17, Android SDK 35, and a device or emulator with Android 8.0 (API 26) or newer.
 
@@ -48,7 +95,7 @@ Settings are read from `local.properties`, which is not committed, or from envir
 ./gradlew :app:assembleDebug
 ```
 
-Never commit the API key. It ends up inside the APK, so treat a build that contains it accordingly.
+Use your own API key and never commit it.
 
 ## Tests
 
@@ -95,17 +142,27 @@ flowchart TD
 | `wallet/bitcoin/` | Creates and restores the recovery phrase |
 | `wallet/chain/`, `wallet/signer/` | Dormant on-chain code, plus the encrypted phrase storage |
 
-## Security
+### On-chain is unplugged for now
 
-- The recovery phrase is encrypted with AES-256-GCM under a key kept in the Android Keystore (StrongBox when available).
-- The screens that show or restore the phrase block screenshots and screen recording.
-- Sending and withdrawing ask for the device unlock.
-- `allowBackup="false"` and the extraction rules keep wallet data out of cloud backup and device transfer.
-- Logs exist only in debug builds.
-- Lightning balances depend on Spark and Breez being available. USDB depends on its issuer.
+The app started as an on-chain wallet. Those screens, the background sync, the notifications and the NFC permission were removed, and the app makes no on-chain network calls.
 
-Uninstalling the app or clearing its data deletes the wallet. Only the recovery phrase brings the money back.
+`BdkOnChainEngine` stays because it creates, stores and restores the recovery phrase that Lightning uses. The chain backends, the PSBT signers and TAPSIGNER support stay in `wallet/chain` and `wallet/signer`, with their tests, but no screen reaches them. See [docs/architecture.md](docs/architecture.md) for how that part was wired.
+
+## Roadmap
+
+- **Other currencies**: typing prices and reading the balance in your local currency. For now, the app shows only dollars.
+- **Cashier mode**: staff who can charge but not send money.
+- **Signed releases**: an APK ready to install.
+- **On-chain**: back as a secondary option.
+
+Ideas and planned work live in [issues](https://github.com/r1b2ns/pos-satstack/issues).
+
+## Contributing
+
+Contributions are welcome, from fixing a typo in a translation to a new feature. Start with [CONTRIBUTING.md](CONTRIBUTING.md), follow the [Code of Conduct](CODE_OF_CONDUCT.md), and report security issues privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+POS SatStack is released under the MIT License. See [LICENSE](LICENSE).
+
+POS SatStack is an independent project and is not affiliated with or endorsed by Breez, Spark or the issuers of USDB, USDT and USDC.
