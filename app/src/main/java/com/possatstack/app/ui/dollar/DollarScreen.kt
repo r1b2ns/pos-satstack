@@ -15,12 +15,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,7 +34,7 @@ import com.possatstack.app.ui.components.dollarText
 import com.possatstack.app.ui.components.fiatText
 import com.possatstack.app.ui.components.satsText
 import com.possatstack.app.ui.security.DeviceUnlock
-import com.possatstack.app.ui.security.openScreenLockSettings
+import com.possatstack.app.ui.security.UnlockButton
 import com.possatstack.app.ui.security.rememberDeviceUnlock
 import com.possatstack.app.ui.theme.BitcoinOrange
 import com.possatstack.app.ui.theme.PosInk
@@ -271,39 +267,6 @@ private fun TurnOffContent(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun UnlockButton(
-    label: String,
-    enabled: Boolean,
-    isLoading: Boolean,
-    unlock: DeviceUnlock,
-) {
-    val context = LocalContext.current
-    var isSecured by remember(unlock) { mutableStateOf(unlock.isSecured) }
-    LifecycleResumeEffect(unlock) {
-        isSecured = unlock.isSecured
-        onPauseOrDispose { }
-    }
-    if (isSecured) {
-        PrimaryButton(
-            label = label,
-            onClick = { if (unlock.isSecured) unlock.request() else isSecured = false },
-            enabled = enabled,
-            isLoading = isLoading,
-        )
-    } else {
-        InfoBanner(
-            text = stringResource(R.string.dollar_needs_lock),
-            isWarning = true,
-            modifier = Modifier.padding(bottom = 12.dp),
-        )
-        PrimaryButton(
-            label = stringResource(R.string.send_open_lock_settings),
-            onClick = { openScreenLockSettings(context) },
-        )
     }
 }
 

@@ -12,6 +12,8 @@ import com.possatstack.app.wallet.payment.ChargeRecordStore
 import com.possatstack.app.wallet.payment.DefaultPaymentOrchestrator
 import com.possatstack.app.wallet.payment.FileChargeRecordStore
 import com.possatstack.app.wallet.payment.PaymentOrchestrator
+import com.possatstack.app.wallet.payout.AutoPayoutRuleStore
+import com.possatstack.app.wallet.payout.FileAutoPayoutRuleStore
 import com.possatstack.app.wallet.payout.FilePayoutRecordStore
 import com.possatstack.app.wallet.payout.PayoutRecordStore
 import com.possatstack.app.wallet.send.FileSendRecordStore
@@ -139,6 +141,10 @@ abstract class WalletModule {
     @Binds
     @Singleton
     abstract fun bindPayoutRecordStore(impl: FilePayoutRecordStore): PayoutRecordStore
+
+    @Binds
+    @Singleton
+    abstract fun bindAutoPayoutRuleStore(impl: FileAutoPayoutRuleStore): AutoPayoutRuleStore
 
     @Binds
     @Singleton

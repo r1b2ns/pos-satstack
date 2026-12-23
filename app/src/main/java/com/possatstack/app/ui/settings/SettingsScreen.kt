@@ -73,6 +73,12 @@ fun SettingsScreen(
             )
             HorizontalDivider(color = PosLine)
             SettingsRow(
+                title = stringResource(R.string.auto_payout_title),
+                subtitle = stringResource(R.string.auto_payout_subtitle),
+                onClick = { onNavigate(AppDestination.AutoPayout) },
+            )
+            HorizontalDivider(color = PosLine)
+            SettingsRow(
                 title = stringResource(R.string.payouts_title),
                 subtitle = stringResource(R.string.payouts_subtitle),
                 onClick = { onNavigate(AppDestination.PayoutHistory) },

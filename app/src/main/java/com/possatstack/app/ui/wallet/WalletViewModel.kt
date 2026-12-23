@@ -11,6 +11,7 @@ import com.possatstack.app.wallet.WalletNetwork
 import com.possatstack.app.wallet.WalletTransaction
 import com.possatstack.app.wallet.lightning.LightningEngine
 import com.possatstack.app.wallet.payment.ChargeRecordStore
+import com.possatstack.app.wallet.payout.AutoPayouts
 import com.possatstack.app.wallet.payout.PayoutCoordinator
 import com.possatstack.app.wallet.send.SendCoordinator
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -34,6 +35,7 @@ class WalletViewModel
         private val chargeRecords: ChargeRecordStore,
         private val sends: SendCoordinator,
         private val payouts: PayoutCoordinator,
+        private val autoPayouts: AutoPayouts,
     ) : ViewModel() {
         data class State(
             val isLoading: Boolean = false,
@@ -165,11 +167,17 @@ class WalletViewModel
 
         private suspend fun isBlockedBySend(): Boolean {
             val isBlocked =
-                engine.hasWallet() &&
-                    runCatching { sends.hasPending() || payouts.hasPending() }.getOrDefault(true)
+                runCatching {
+                    val isLeaving = hasMoneyLeaving()
+                    if (!isLeaving) autoPayouts.turnOff()
+                    isLeaving || hasMoneyLeaving()
+                }.getOrDefault(true)
             if (isBlocked) _state.update { it.copy(isBlockedBySend = true) }
             return isBlocked
         }
+
+        private suspend fun hasMoneyLeaving(): Boolean =
+            engine.hasWallet() && (sends.hasPending() || payouts.hasPending())
 
         fun dismissSendBlock() {
             _state.update { it.copy(isBlockedBySend = false) }

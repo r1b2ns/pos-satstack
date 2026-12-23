@@ -402,4 +402,22 @@
     <string name="payout_refunded_message">A entrega não deu certo e o dinheiro voltou para a sua carteira.</string>
     <string name="payout_unconfirmed_message">O dinheiro saiu da sua carteira, mas o app não conseguiu acompanhar a entrega. Veja se chegou antes de sacar de novo.</string>
     <string name="payout_amount">Valor do saque</string>
+    <string name="auto_payout_title">Saque automático</string>
+    <string name="auto_payout_subtitle">Envie seus dólares quando chegarem a um valor</string>
+    <string name="auto_payout_unlock_description">Confirme que é você para o app sacar sozinho.</string>
+    <string name="auto_payout_explanation">Quando seus dólares chegam ao valor escolhido, o app envia todos para o seu endereço. Funciona com o app aberto, no máximo uma vez por hora, e espera quando o custo passa de 3%.</string>
+    <string name="auto_payout_needs_delivery">Primeiro faça um saque você mesmo. Depois de entregue, o endereço dele pode ser usado aqui.</string>
+    <string name="auto_payout_warning">O dinheiro vai sair sem pedir o desbloqueio, e um saque não pode ser desfeito.</string>
+    <string name="auto_payout_threshold">Sacar quando chegar a</string>
+    <string name="auto_payout_destination">Enviar para</string>
+    <string name="auto_payout_turn_on">Ligar</string>
+    <string name="auto_payout_is_on">Ligado. Cada saque aparece em Saques.</string>
+    <string name="auto_payout_change">Para trocar o valor ou o endereço, desligue e ligue de novo.</string>
+    <string name="auto_payout_cost_high">O custo está acima de 3% agora, por isso o saque está esperando.</string>
+    <string name="auto_payout_paused_unconfirmed">Pausado. O app não conseguiu acompanhar um saque. Veja se ele chegou e depois desligue e ligue de novo.</string>
+    <string name="auto_payout_paused_returned">Pausado. Um saque voltou. Confira o endereço e depois desligue e ligue de novo.</string>
+    <string name="auto_payout_paused_failing">Pausado. Os três últimos saques não saíram. Desligue e ligue de novo para tentar.</string>
+    <string name="payout_origin">Feito por</string>
+    <string name="payout_origin_automatic">Saque automático</string>
+    <string name="dollar_whole_value">US$ %1$d</string>
 </resources>

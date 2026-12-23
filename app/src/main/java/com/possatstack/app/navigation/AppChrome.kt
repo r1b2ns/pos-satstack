@@ -61,6 +61,7 @@ fun screenChrome(destination: NavDestination?): ScreenChrome =
         destination.hasRoute<AppDestination.Payout>() -> ScreenChrome(R.string.payout_title)
         destination.hasRoute<AppDestination.PayoutDetail>() -> ScreenChrome(R.string.payout_title)
         destination.hasRoute<AppDestination.PayoutHistory>() -> ScreenChrome(R.string.payouts_title)
+        destination.hasRoute<AppDestination.AutoPayout>() -> ScreenChrome(R.string.auto_payout_title)
         destination.hasRoute<AppDestination.StoreSetup>() -> ScreenChrome(R.string.your_store)
         destination.hasRoute<AppDestination.StoreEdit>() -> ScreenChrome(R.string.your_store)
         destination.hasRoute<AppDestination.LightningEngine>() -> ScreenChrome(R.string.lightning_engine)

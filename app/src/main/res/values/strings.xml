@@ -445,4 +445,22 @@
     <string name="payout_refunded_message">The delivery did not work and the money came back to your wallet.</string>
     <string name="payout_unconfirmed_message">The money left your wallet, but the app could not follow the delivery. Check if it arrived before withdrawing again.</string>
     <string name="payout_amount">Withdrawal amount</string>
+    <string name="auto_payout_title">Automatic withdrawal</string>
+    <string name="auto_payout_subtitle">Send your dollars out when they reach an amount</string>
+    <string name="auto_payout_unlock_description">Confirm it is you to let the app withdraw on its own.</string>
+    <string name="auto_payout_explanation">When your dollars reach the amount you choose, the app sends all of them to your address. It works while the app is open, at most once an hour, and waits when the cost is above 3%.</string>
+    <string name="auto_payout_needs_delivery">First make a withdrawal yourself. Once it is delivered, its address can be used here.</string>
+    <string name="auto_payout_warning">The money will leave without asking for your unlock, and a withdrawal cannot be undone.</string>
+    <string name="auto_payout_threshold">Withdraw when reaching</string>
+    <string name="auto_payout_destination">Send to</string>
+    <string name="auto_payout_turn_on">Turn on</string>
+    <string name="auto_payout_is_on">On. Each withdrawal appears in Withdrawals.</string>
+    <string name="auto_payout_change">To change the amount or the address, turn it off and on again.</string>
+    <string name="auto_payout_cost_high">The cost is above 3% now, so the withdrawal is waiting.</string>
+    <string name="auto_payout_paused_unconfirmed">Paused. The app could not follow a withdrawal. Check if it arrived, then turn it off and on again.</string>
+    <string name="auto_payout_paused_returned">Paused. A withdrawal came back. Check the address, then turn it off and on again.</string>
+    <string name="auto_payout_paused_failing">Paused. The last three withdrawals did not go out. Turn it off and on again to retry.</string>
+    <string name="payout_origin">Started by</string>
+    <string name="payout_origin_automatic">Automatic withdrawal</string>
+    <string name="dollar_whole_value">US$ %1$d</string>
 </resources>

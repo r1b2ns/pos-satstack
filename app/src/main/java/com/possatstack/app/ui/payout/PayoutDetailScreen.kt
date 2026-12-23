@@ -126,6 +126,9 @@ private fun PayoutRows(record: PayoutRecord) {
         KeyValueRow(stringResource(R.string.payout_network), record.network.label)
         KeyValueRow(stringResource(R.string.payout_address), record.address)
         KeyValueRow(stringResource(R.string.receipt_time), PosDateFormat.dateTime(record.createdAtEpochMs))
+        if (record.isAutomatic) {
+            KeyValueRow(stringResource(R.string.payout_origin), stringResource(R.string.payout_origin_automatic))
+        }
         record.transaction?.let { KeyValueRow(stringResource(R.string.payout_transaction), it) }
         KeyValueRow(stringResource(R.string.payout_reference), record.reference)
     }

@@ -37,6 +37,7 @@ import com.possatstack.app.ui.dollar.DollarScreen
 import com.possatstack.app.ui.onboarding.OnboardingSetupScreen
 import com.possatstack.app.ui.onboarding.StoreSetupScreen
 import com.possatstack.app.ui.onboarding.WelcomeCarouselScreen
+import com.possatstack.app.ui.payout.AutoPayoutScreen
 import com.possatstack.app.ui.payout.PayoutDetailScreen
 import com.possatstack.app.ui.payout.PayoutHistoryScreen
 import com.possatstack.app.ui.payout.PayoutScreen
@@ -238,6 +239,10 @@ fun AppNavGraph(navController: NavHostController) {
 
             composable<AppDestination.PayoutHistory> {
                 PayoutHistoryScreen(onOpen = { navController.open(AppDestination.PayoutDetail(it)) })
+            }
+
+            composable<AppDestination.AutoPayout> {
+                AutoPayoutScreen(onWithdraw = { navController.replaceTopWith(AppDestination.Payout) })
             }
 
             composable<AppDestination.StoreEdit> {

@@ -13,7 +13,12 @@ import com.possatstack.app.wallet.lightning.FakeLightningEngine
 import com.possatstack.app.wallet.lightning.SendStatus
 import com.possatstack.app.wallet.payment.ChargeRecord
 import com.possatstack.app.wallet.payment.FakeChargeRecordStore
+import com.possatstack.app.wallet.payout.AutoPayoutRule
+import com.possatstack.app.wallet.payout.FakeAutoPayoutRuleStore
 import com.possatstack.app.wallet.payout.FakePayoutRecordStore
+import com.possatstack.app.wallet.payout.PayoutAsset
+import com.possatstack.app.wallet.payout.PayoutNetwork
+import com.possatstack.app.wallet.payout.fakeAutoPayouts
 import com.possatstack.app.wallet.payout.fakePayoutCoordinator
 import com.possatstack.app.wallet.send.FakeSendRecordStore
 import com.possatstack.app.wallet.send.fakeSendCoordinator
@@ -39,12 +44,14 @@ class WalletViewModelTest {
     private fun newViewModel(
         engine: FakeOnChainWalletEngine = FakeOnChainWalletEngine(),
         lightning: FakeLightningEngine = FakeLightningEngine(),
-    ): WalletViewModel = WalletViewModel(engine, lightning, settings, records, sends, payouts)
+    ): WalletViewModel = WalletViewModel(engine, lightning, settings, records, sends, payouts, autoPayouts)
 
     private val sendStore = FakeSendRecordStore()
     private val sends = fakeSendCoordinator(store = sendStore)
     private val payoutStore = FakePayoutRecordStore()
     private val payouts = fakePayoutCoordinator(store = payoutStore)
+    private val rules = FakeAutoPayoutRuleStore()
+    private val autoPayouts = fakeAutoPayouts(payouts = payouts, sends = sends, store = rules)
     private val settings = FakeStoreSettings(isBackupConfirmed = true)
     private val records =
         FakeChargeRecordStore().apply { records += ChargeRecord("ln", 1L, "BRL", "1", "fake", 0L, 0L) }
@@ -515,6 +522,22 @@ class WalletViewModelTest {
 
             viewModel.dismissSendBlock()
             assertFalse(viewModel.state.value.isBlockedBySend)
+        }
+
+    @Test
+    fun `another wallet never inherits the automatic withdrawal`() =
+        runTest {
+            val rule = AutoPayoutRule("0xabc", PayoutNetwork.POLYGON, PayoutAsset.USDT, 20_000_000L, 0L)
+            val viewModel = newViewModel(FakeOnChainWalletEngine().apply { hasWalletValue = true })
+            advanceUntilIdle()
+            rules.rule = rule
+            viewModel.deleteWallet()
+            advanceUntilIdle()
+            assertNull(rules.rule)
+            rules.rule = rule
+            viewModel.importWallet("word ".repeat(12))
+            advanceUntilIdle()
+            assertNull(rules.rule)
         }
 
     @Test

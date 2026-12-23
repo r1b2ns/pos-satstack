@@ -22,5 +22,8 @@ fun dollarText(amount: DollarAmount): String =
     stringResource(R.string.dollar_value, FiatFormatter.formatNumber(FiatAmount(amount.cents, CurrencyCode.USD)))
 
 @Composable
+fun wholeDollarText(amount: DollarAmount): String = stringResource(R.string.dollar_whole_value, amount.cents / 100)
+
+@Composable
 fun rateText(rate: ExchangeRate): String =
     stringResource(R.string.rate_per_btc, FiatFormatter.formatRate(rate.btcPrice, rate.currency))
