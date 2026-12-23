@@ -1,7 +1,6 @@
 package com.possatstack.app.wallet.payment
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.possatstack.app.wallet.FakeOnChainWalletEngine
 import com.possatstack.app.wallet.lightning.FakeLightningEngine
 import com.possatstack.app.wallet.lightning.LightningEvent
 import com.possatstack.app.wallet.rate.CurrencyCode
@@ -25,12 +24,10 @@ class LightningChargeDeviceTest {
     private val lightning = FakeLightningEngine()
     private val orchestrator =
         DefaultPaymentOrchestrator(
-            engine = FakeOnChainWalletEngine(),
             lightningEngine = lightning,
             rateProvider = FakeExchangeRateProvider(),
             chargeRecords = FakeChargeRecordStore(),
             scope = scope,
-            pollIntervalMs = Long.MAX_VALUE,
         )
 
     @After
@@ -57,7 +54,7 @@ class LightningChargeDeviceTest {
             val invoice = (charge.payload as ChargePayload.LightningInvoice).bolt11
 
             lightning.emit(LightningEvent.PaymentDetected(invoice))
-            awaitStatus(charge, ChargeStatus.Detected(null))
+            awaitStatus(charge, ChargeStatus.Detected)
             lightning.emit(LightningEvent.PaymentReceived("payment-1", invoice, 893L, 42L))
             awaitStatus(charge, ChargeStatus.Paid("payment-1", 42L))
             Unit

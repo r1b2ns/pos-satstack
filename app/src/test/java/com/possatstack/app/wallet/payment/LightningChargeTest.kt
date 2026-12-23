@@ -1,6 +1,5 @@
 package com.possatstack.app.wallet.payment
 
-import com.possatstack.app.wallet.FakeOnChainWalletEngine
 import com.possatstack.app.wallet.WalletError
 import com.possatstack.app.wallet.lightning.FakeLightningEngine
 import com.possatstack.app.wallet.lightning.LightningEvent
@@ -28,18 +27,15 @@ class LightningChargeTest {
 
     private class Fixture(scope: TestScope) {
         private val now = { START_MS + scope.testScheduler.currentTime }
-        val onChain = FakeOnChainWalletEngine()
         val lightning = FakeLightningEngine(now = now)
         val rates = FakeExchangeRateProvider(now = now)
         val records = FakeChargeRecordStore()
         val orchestrator =
             DefaultPaymentOrchestrator(
-                engine = onChain,
                 lightningEngine = lightning,
                 rateProvider = rates,
                 chargeRecords = records,
                 scope = scope.backgroundScope,
-                pollIntervalMs = Long.MAX_VALUE,
                 now = now,
             )
 
@@ -133,7 +129,7 @@ class LightningChargeTest {
 
             f.lightning.emit(LightningEvent.PaymentDetected(charge.bolt11()))
             runCurrent()
-            assertEquals(ChargeStatus.Detected(null), f.status(charge))
+            assertEquals(ChargeStatus.Detected, f.status(charge))
 
             f.lightning.emit(charge.received())
             runCurrent()
@@ -284,15 +280,11 @@ class LightningChargeTest {
         }
 
     @Test
-    fun `Lightning is available only while the engine is ready`() =
+    fun `Lightning is the only method and only while the engine is ready`() =
         lightningTest { f ->
-            f.onChain.hasWalletValue = true
-            assertEquals(
-                listOf(PaymentMethod.Lightning, PaymentMethod.OnChain),
-                f.orchestrator.availableMethods(),
-            )
+            assertEquals(listOf(PaymentMethod.Lightning), f.orchestrator.availableMethods())
             f.lightning.stop()
-            assertEquals(listOf(PaymentMethod.OnChain), f.orchestrator.availableMethods())
+            assertEquals(emptyList<PaymentMethod>(), f.orchestrator.availableMethods())
         }
 
     private companion object {

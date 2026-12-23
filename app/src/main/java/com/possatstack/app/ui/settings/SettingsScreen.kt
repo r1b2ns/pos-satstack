@@ -142,7 +142,7 @@ fun SettingsScreen(
         SectionTitle(stringResource(R.string.settings_advanced))
         PosCard {
             SettingsRow(
-                title = stringResource(R.string.settings_onchain),
+                title = stringResource(R.string.wallet_management),
                 subtitle = stringResource(R.string.wallet_settings_subtitle),
                 onClick = { onNavigate(AppDestination.Wallet) },
             )

@@ -2,13 +2,9 @@ package com.possatstack.app.ui.wallet
 
 import com.possatstack.app.MainDispatcherRule
 import com.possatstack.app.store.FakeStoreSettings
-import com.possatstack.app.wallet.Balance
-import com.possatstack.app.wallet.BitcoinAddress
 import com.possatstack.app.wallet.FakeOnChainWalletEngine
-import com.possatstack.app.wallet.SyncProgress
 import com.possatstack.app.wallet.WalletBackup
 import com.possatstack.app.wallet.WalletNetwork
-import com.possatstack.app.wallet.WalletTransaction
 import com.possatstack.app.wallet.lightning.FakeLightningEngine
 import com.possatstack.app.wallet.lightning.SendStatus
 import com.possatstack.app.wallet.payment.ChargeRecord
@@ -23,9 +19,7 @@ import com.possatstack.app.wallet.payout.fakePayoutCoordinator
 import com.possatstack.app.wallet.send.FakeSendRecordStore
 import com.possatstack.app.wallet.send.fakeSendCoordinator
 import com.possatstack.app.wallet.send.sendRecord
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -56,6 +50,12 @@ class WalletViewModelTest {
     private val records =
         FakeChargeRecordStore().apply { records += ChargeRecord("ln", 1L, "BRL", "1", "fake", 0L, 0L) }
 
+    private fun assertOnChainIsIdle(engine: FakeOnChainWalletEngine) {
+        assertEquals(0, engine.loadWalletCount)
+        assertEquals(0, engine.syncCount)
+        assertEquals(0, engine.receiveAddressCount)
+    }
+
     @Test
     fun `init with no stored wallet sets hasWallet to false`() =
         runTest {
@@ -68,68 +68,38 @@ class WalletViewModelTest {
         }
 
     @Test
-    fun `init with stored wallet loads it and triggers a sync`() =
+    fun `init with a stored wallet opens the app without touching the on-chain engine`() =
         runTest {
-            val engine =
-                FakeOnChainWalletEngine().apply {
-                    hasWalletValue = true
-                    network = WalletNetwork.SIGNET
-                    balanceResult = Result.success(Balance(12345L, 0, 0))
-                }
-
+            val engine = FakeOnChainWalletEngine().apply { hasWalletValue = true }
             val viewModel = newViewModel(engine)
             advanceUntilIdle()
 
-            val state = viewModel.state.value
-            assertTrue(state.hasWallet)
-            assertFalse(state.isLoading)
-            assertEquals(WalletNetwork.SIGNET, state.network)
-            assertEquals(1, engine.loadWalletCount)
-            assertEquals(1, engine.syncCount)
-            assertEquals(12345L, state.balanceSats)
-            assertEquals(SyncProgress.Idle, state.syncProgress)
+            assertEquals(WalletViewModel.State(isInitialized = true, hasWallet = true), viewModel.state.value)
+            assertOnChainIsIdle(engine)
         }
 
     @Test
-    fun `the app opens while the on-chain wallet is still loading`() =
+    fun `creating, restoring and deleting never reach the on-chain network`() =
         runTest {
-            val loading = CompletableDeferred<Unit>()
-            val engine =
-                FakeOnChainWalletEngine().apply {
-                    hasWalletValue = true
-                    beforeLoad = { loading.await() }
-                }
-            val viewModel = newViewModel(engine)
-            advanceUntilIdle()
-            assertTrue(viewModel.state.value.isInitialized)
-            assertTrue(viewModel.state.value.hasWallet)
-
-            loading.complete(Unit)
-            advanceUntilIdle()
-            assertFalse(viewModel.state.value.isLoading)
-        }
-
-    @Test
-    fun `init surfaces error when loadWallet fails and does not send the user to onboarding`() =
-        runTest {
-            val engine =
-                FakeOnChainWalletEngine().apply {
-                    hasWalletValue = true
-                    loadWalletResult = Result.failure(RuntimeException("boom"))
-                }
-
+            val engine = FakeOnChainWalletEngine()
             val viewModel = newViewModel(engine)
             advanceUntilIdle()
 
-            val state = viewModel.state.value
-            assertTrue(state.hasWallet)
-            assertFalse(state.isLoading)
-            assertEquals("boom", state.errorMessage)
-            assertEquals(0, engine.syncCount)
+            viewModel.createWallet()
+            advanceUntilIdle()
+            viewModel.importWallet("word ".repeat(12))
+            advanceUntilIdle()
+            viewModel.deleteWallet()
+            advanceUntilIdle()
+
+            assertEquals(1, engine.createWalletCount)
+            assertEquals(1, engine.importWalletCount)
+            assertEquals(1, engine.deleteWalletCount)
+            assertOnChainIsIdle(engine)
         }
 
     @Test
-    fun `createWallet delegates to engine and triggers sync on success`() =
+    fun `createWallet delegates to engine on success`() =
         runTest {
             val engine = FakeOnChainWalletEngine()
             val viewModel = newViewModel(engine)
@@ -142,8 +112,6 @@ class WalletViewModelTest {
             assertEquals(1, engine.createWalletCount)
             assertEquals(listOf(WalletNetwork.SIGNET), engine.createWalletArgs)
             assertTrue(state.hasWallet)
-            assertEquals(WalletNetwork.SIGNET, state.network)
-            assertEquals(1, engine.syncCount)
         }
 
     @Test
@@ -162,11 +130,10 @@ class WalletViewModelTest {
             val state = viewModel.state.value
             assertFalse(state.hasWallet)
             assertEquals("nope", state.errorMessage)
-            assertEquals(0, engine.syncCount)
         }
 
     @Test
-    fun `importWallet wraps the mnemonic into a Bip39 backup and triggers sync`() =
+    fun `importWallet wraps the mnemonic into a Bip39 backup`() =
         runTest {
             val engine = FakeOnChainWalletEngine()
             val viewModel = newViewModel(engine)
@@ -181,7 +148,6 @@ class WalletViewModelTest {
             val backup = engine.importWalletBackups.single() as WalletBackup.Bip39
             assertEquals(WalletNetwork.SIGNET, backup.network)
             assertTrue(viewModel.state.value.hasWallet)
-            assertEquals(1, engine.syncCount)
         }
 
     @Test
@@ -213,97 +179,6 @@ class WalletViewModelTest {
 
             assertEquals(1, engine.deleteWalletCount)
             assertFalse(viewModel.state.value.hasWallet)
-            assertNull(viewModel.state.value.balanceSats)
-        }
-
-    @Test
-    fun `loadReceiveAddress success updates state with address`() =
-        runTest {
-            val engine =
-                FakeOnChainWalletEngine().apply {
-                    receiveAddressResult = Result.success(BitcoinAddress("bc1qabcd"))
-                }
-            val viewModel = newViewModel(engine)
-            advanceUntilIdle()
-
-            viewModel.loadReceiveAddress()
-            advanceUntilIdle()
-
-            assertEquals("bc1qabcd", viewModel.state.value.receiveAddress)
-            assertFalse(viewModel.state.value.isLoading)
-        }
-
-    @Test
-    fun `loadReceiveAddress failure surfaces error`() =
-        runTest {
-            val engine =
-                FakeOnChainWalletEngine().apply {
-                    receiveAddressResult = Result.failure(RuntimeException("offline"))
-                }
-            val viewModel = newViewModel(engine)
-            advanceUntilIdle()
-
-            viewModel.loadReceiveAddress()
-            advanceUntilIdle()
-
-            assertEquals("offline", viewModel.state.value.errorMessage)
-            assertNull(viewModel.state.value.receiveAddress)
-        }
-
-    @Test
-    fun `syncWallet does nothing when no wallet exists`() =
-        runTest {
-            val engine = FakeOnChainWalletEngine()
-            val viewModel = newViewModel(engine)
-            advanceUntilIdle()
-
-            viewModel.syncWallet()
-            advanceUntilIdle()
-
-            // first invocation happens in init — no wallet means zero syncs
-            assertEquals(0, engine.syncCount)
-        }
-
-    @Test
-    fun `syncWallet failure sets error and idle`() =
-        runTest {
-            val engine =
-                FakeOnChainWalletEngine().apply {
-                    hasWalletValue = true
-                    syncResult = Result.failure(RuntimeException("esplora"))
-                }
-            val viewModel = newViewModel(engine)
-            advanceUntilIdle()
-
-            val state = viewModel.state.value
-            assertEquals("esplora", state.errorMessage)
-            assertEquals(SyncProgress.Idle, state.syncProgress)
-        }
-
-    @Test
-    fun `loadTransactions updates state on success`() =
-        runTest {
-            val tx =
-                WalletTransaction(
-                    txid = "abc",
-                    sentSats = 0,
-                    receivedSats = 1000,
-                    feeSats = null,
-                    confirmationTime = null,
-                    blockHeight = null,
-                    isConfirmed = false,
-                )
-            val engine =
-                FakeOnChainWalletEngine().apply {
-                    transactionsResult = Result.success(listOf(tx))
-                }
-            val viewModel = newViewModel(engine)
-            advanceUntilIdle()
-
-            viewModel.loadTransactions()
-            advanceUntilIdle()
-
-            assertEquals(listOf(tx), viewModel.state.value.transactions)
         }
 
     @Test
@@ -353,10 +228,10 @@ class WalletViewModelTest {
         runTest {
             val engine =
                 FakeOnChainWalletEngine().apply {
-                    hasWalletValue = true
-                    loadWalletResult = Result.failure(RuntimeException("boom"))
+                    createWalletResult = Result.failure(RuntimeException("boom"))
                 }
             val viewModel = newViewModel(engine)
+            viewModel.createWallet()
             advanceUntilIdle()
             assertNotNull(viewModel.state.value.errorMessage)
 
@@ -469,23 +344,6 @@ class WalletViewModelTest {
 
             assertFalse(settings.isBackupConfirmed.value)
             assertTrue(records.records.isEmpty())
-        }
-
-    @Test
-    fun `deleteWallet does not wait for a sync that never ends`() =
-        runTest {
-            val engine =
-                FakeOnChainWalletEngine().apply {
-                    hasWalletValue = true
-                    beforeSync = { awaitCancellation() }
-                }
-            val viewModel = newViewModel(engine)
-            advanceUntilIdle()
-            viewModel.deleteWallet()
-            advanceUntilIdle()
-
-            assertEquals(WalletViewModel.State(isInitialized = true), viewModel.state.value)
-            assertEquals(1, engine.deleteWalletCount)
         }
 
     @Test

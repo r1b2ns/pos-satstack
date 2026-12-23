@@ -5,8 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.possatstack.app.navigation.AppDestination
-import com.possatstack.app.wallet.OnChainWalletEngine
-import com.possatstack.app.wallet.WalletNetwork
 import com.possatstack.app.wallet.payment.Charge
 import com.possatstack.app.wallet.payment.ChargeStatus
 import com.possatstack.app.wallet.payment.PaymentOrchestrator
@@ -21,7 +19,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * Observes a single charge: renders its payload (address + BIP21 URI)
+ * Observes a single charge: renders its Lightning invoice
  * and listens to [PaymentOrchestrator.chargeStatus] for status updates.
  *
  * Invoked by navigation, so the charge id comes from the typed route.
@@ -29,7 +27,6 @@ import javax.inject.Inject
 @HiltViewModel
 class ChargeDetailsViewModel internal constructor(
     private val orchestrator: PaymentOrchestrator,
-    private val walletEngine: OnChainWalletEngine,
     private val chargeCreator: ChargeCreator,
     private val chargeId: String,
     private val now: () -> Long,
@@ -37,12 +34,10 @@ class ChargeDetailsViewModel internal constructor(
     @Inject
     constructor(
         orchestrator: PaymentOrchestrator,
-        walletEngine: OnChainWalletEngine,
         chargeCreator: ChargeCreator,
         savedStateHandle: SavedStateHandle,
     ) : this(
         orchestrator = orchestrator,
-        walletEngine = walletEngine,
         chargeCreator = chargeCreator,
         chargeId = savedStateHandle.toRoute<AppDestination.ChargeDetails>().chargeId,
         now = System::currentTimeMillis,
@@ -51,8 +46,6 @@ class ChargeDetailsViewModel internal constructor(
     data class State(
         val charge: Charge? = null,
         val status: ChargeStatus = ChargeStatus.Pending,
-        val network: WalletNetwork? = null,
-        val isRefreshing: Boolean = false,
         val remainingMs: Long? = null,
         val isRetrying: Boolean = false,
         val problem: ChargeProblem? = null,
@@ -63,10 +56,6 @@ class ChargeDetailsViewModel internal constructor(
 
     init {
         viewModelScope.launch {
-            val network = runCatching { walletEngine.getNetwork() }.getOrNull()
-            _state.update { it.copy(network = network) }
-        }
-        viewModelScope.launch {
             orchestrator.chargeStatus(chargeId).collectLatest { status ->
                 _state.update { it.copy(status = status) }
                 if (status is ChargeStatus.Pending) countDown()
@@ -76,18 +65,6 @@ class ChargeDetailsViewModel internal constructor(
 
     fun cancel() {
         viewModelScope.launch { orchestrator.cancelCharge(chargeId) }
-    }
-
-    fun refresh() {
-        if (_state.value.isRefreshing) return
-        viewModelScope.launch {
-            _state.update { it.copy(isRefreshing = true) }
-            try {
-                orchestrator.refreshCharge(chargeId)
-            } finally {
-                _state.update { it.copy(isRefreshing = false) }
-            }
-        }
     }
 
     fun retry(onCreated: (chargeId: String) -> Unit) {

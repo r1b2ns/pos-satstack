@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
@@ -19,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
@@ -34,7 +32,6 @@ import com.possatstack.app.statement.StatementEntry
 import com.possatstack.app.ui.charge.ChargeDetailsScreen
 import com.possatstack.app.ui.charge.ChargePaidScreen
 import com.possatstack.app.ui.charge.ChargeScreen
-import com.possatstack.app.ui.components.SyncProgressToast
 import com.possatstack.app.ui.dollar.DollarScreen
 import com.possatstack.app.ui.onboarding.OnboardingSetupScreen
 import com.possatstack.app.ui.onboarding.StoreSetupScreen
@@ -59,16 +56,12 @@ import com.possatstack.app.ui.theme.PosSuccess
 import com.possatstack.app.ui.wallet.WalletScreen
 import com.possatstack.app.ui.wallet.WalletViewModel
 import com.possatstack.app.ui.wallet.import.WalletImportScreen
-import com.possatstack.app.ui.wallet.receive.WalletReceiveScreen
 import com.possatstack.app.ui.wallet.seedphrase.SeedPhraseWarningScreen
 import com.possatstack.app.ui.wallet.seedphrase.WalletSeedPhraseScreen
-import com.possatstack.app.ui.wallet.send.WalletSendScreen
-import com.possatstack.app.ui.wallet.transactions.WalletTransactionsScreen
 
 @Composable
 fun AppNavGraph(navController: NavHostController) {
-    // Activity-scoped: the same instance is shared across all wallet screens and
-    // allows the sync progress toast to be shown from any destination.
+    // Activity-scoped: the same instance is shared across all wallet screens.
     val walletViewModel: WalletViewModel = hiltViewModel()
     val settingsViewModel: SettingsViewModel = hiltViewModel()
     val walletState by walletViewModel.state.collectAsStateWithLifecycle()
@@ -134,12 +127,6 @@ fun AppNavGraph(navController: NavHostController) {
         bottomBar = {
             chrome.tab?.let { tab ->
                 PosBottomBar(selected = tab, onSelect = { navController.openTab(it.destination) })
-            }
-            if (destination?.showsOnChainSync() == true) {
-                SyncProgressToast(
-                    progress = walletState.syncProgress,
-                    modifier = Modifier.navigationBarsPadding().padding(16.dp),
-                )
             }
         },
     ) { innerPadding ->
@@ -270,7 +257,7 @@ fun AppNavGraph(navController: NavHostController) {
 
             // ── Wallet ────────────────────────────────────────────────────
             // All wallet screens receive the Activity-scoped WalletViewModel
-            // so state changes (import, sync, balance) propagate instantly.
+            // so state changes (create, import, delete) propagate instantly.
 
             composable<AppDestination.Wallet> {
                 WalletScreen(onNavigate = navController::open, viewModel = walletViewModel)
@@ -285,18 +272,6 @@ fun AppNavGraph(navController: NavHostController) {
                     },
                     viewModel = walletViewModel,
                 )
-            }
-
-            composable<AppDestination.WalletReceive> {
-                WalletReceiveScreen(viewModel = walletViewModel)
-            }
-
-            composable<AppDestination.WalletSend> {
-                WalletSendScreen()
-            }
-
-            composable<AppDestination.WalletTransactions> {
-                WalletTransactionsScreen(viewModel = walletViewModel)
             }
 
             composable<AppDestination.SeedPhraseWarning> {
@@ -333,9 +308,6 @@ private fun NavDestination.needsWallet(): Boolean =
     !hasRoute<AppDestination.Welcome>() &&
         !hasRoute<AppDestination.OnboardingSetup>() &&
         !hasRoute<AppDestination.WalletImport>()
-
-private fun NavDestination.showsOnChainSync(): Boolean =
-    hasRoute<AppDestination.Wallet>() || hasRoute<AppDestination.WalletTransactions>()
 
 private fun StatementEntry.detail(): AppDestination {
     val payout = payout

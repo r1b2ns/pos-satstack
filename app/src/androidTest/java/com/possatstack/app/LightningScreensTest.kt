@@ -23,7 +23,6 @@ import com.possatstack.app.ui.charge.ChargeViewModel
 import com.possatstack.app.ui.sales.SalesScreen
 import com.possatstack.app.ui.sales.SalesViewModel
 import com.possatstack.app.ui.theme.PosTheme
-import com.possatstack.app.wallet.FakeOnChainWalletEngine
 import com.possatstack.app.wallet.WalletError
 import com.possatstack.app.wallet.dollar.FakeStablecoinConnector
 import com.possatstack.app.wallet.lightning.FakeLightningEngine
@@ -55,12 +54,10 @@ class LightningScreensTest {
     private val settings = FakeStoreSettings(StoreProfile("Padaria", CurrencyCode.BRL))
     private val orchestrator =
         DefaultPaymentOrchestrator(
-            engine = FakeOnChainWalletEngine(),
             lightningEngine = engine,
             rateProvider = rates,
             chargeRecords = records,
             scope = scope,
-            pollIntervalMs = Long.MAX_VALUE,
         )
     private val creator = ChargeCreator(orchestrator, engine)
     private val sends = fakeSendCoordinator(engine)
@@ -115,7 +112,6 @@ class LightningScreensTest {
                                 payments.getOrPut(current.id) {
                                     ChargeDetailsViewModel(
                                         orchestrator,
-                                        FakeOnChainWalletEngine(),
                                         creator,
                                         current.id,
                                         System::currentTimeMillis,

@@ -37,7 +37,6 @@ import com.possatstack.app.ui.send.SendHistoryViewModel
 import com.possatstack.app.ui.send.SendScreen
 import com.possatstack.app.ui.send.SendViewModel
 import com.possatstack.app.ui.theme.PosTheme
-import com.possatstack.app.wallet.FakeOnChainWalletEngine
 import com.possatstack.app.wallet.WalletError
 import com.possatstack.app.wallet.dollar.FakeStablecoinConnector
 import com.possatstack.app.wallet.lightning.FakeLightningEngine
@@ -97,7 +96,7 @@ class SendScreensTest {
     private val connector = FakeStablecoinConnector()
     private val sends = fakeSendCoordinator(engine, store, charges, scope)
     private val orchestrator =
-        DefaultPaymentOrchestrator(FakeOnChainWalletEngine(), engine, rates, charges, scope, Long.MAX_VALUE)
+        DefaultPaymentOrchestrator(engine, rates, charges, scope)
     private val sales = SalesRepository(engine, orchestrator, charges, rates, settings, sends, connector)
     private val unlock = FakeUnlock()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext

@@ -22,7 +22,6 @@ class FakePaymentOrchestrator : PaymentOrchestrator {
         get() = createRequests.size
     val createRequests = mutableListOf<Triple<PaymentMethod, FiatAmount, String?>>()
     val cancelledIds = mutableListOf<String>()
-    val refreshedIds = mutableListOf<String>()
 
     override suspend fun availableMethods(): List<PaymentMethod> = availableMethodsResult
 
@@ -56,10 +55,6 @@ class FakePaymentOrchestrator : PaymentOrchestrator {
     override suspend fun cancelCharge(chargeId: String) {
         cancelledIds += chargeId
         statuses[chargeId]?.value = ChargeStatus.Cancelled
-    }
-
-    override suspend fun refreshCharge(chargeId: String) {
-        refreshedIds += chargeId
     }
 
     override fun getCharge(chargeId: String): Charge? = charges[chargeId]

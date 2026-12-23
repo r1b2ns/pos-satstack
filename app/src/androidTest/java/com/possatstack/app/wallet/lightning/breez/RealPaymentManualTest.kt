@@ -5,7 +5,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.possatstack.app.BuildConfig
 import com.possatstack.app.PosApplication
-import com.possatstack.app.wallet.FakeOnChainWalletEngine
 import com.possatstack.app.wallet.lightning.LightningEngineState
 import com.possatstack.app.wallet.payment.ChargePayload
 import com.possatstack.app.wallet.payment.ChargeStatus
@@ -60,12 +59,10 @@ class RealPaymentManualTest {
 
             val orchestrator =
                 DefaultPaymentOrchestrator(
-                    engine = FakeOnChainWalletEngine(),
                     lightningEngine = engine,
                     rateProvider = BreezExchangeRateProvider(engine),
                     chargeRecords = FakeChargeRecordStore(),
                     scope = scope,
-                    pollIntervalMs = Long.MAX_VALUE,
                 )
             val charge =
                 orchestrator.createCharge(

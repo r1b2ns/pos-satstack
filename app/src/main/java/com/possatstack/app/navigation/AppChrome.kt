@@ -72,7 +72,7 @@ fun screenChrome(destination: NavDestination?): ScreenChrome =
         destination.hasRoute<AppDestination.LightningEngine>() -> ScreenChrome(R.string.lightning_engine)
         destination.hasRoute<AppDestination.SeedPhraseWarning>() -> ScreenChrome(R.string.recovery_phrase)
         destination.hasRoute<AppDestination.WalletSeedPhrase>() -> ScreenChrome(R.string.recovery_phrase)
-        destination.hasRoute<AppDestination.Wallet>() -> ScreenChrome(R.string.settings_onchain)
+        destination.hasRoute<AppDestination.Wallet>() -> ScreenChrome(R.string.wallet_management)
         else -> ScreenChrome(title = null)
     }
 

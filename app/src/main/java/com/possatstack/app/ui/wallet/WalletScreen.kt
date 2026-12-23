@@ -4,29 +4,20 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.CallMade
-import androidx.compose.material.icons.automirrored.filled.CallReceived
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -46,12 +37,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.possatstack.app.R
 import com.possatstack.app.navigation.AppDestination
-import com.possatstack.app.wallet.SyncProgress
 
 @Composable
 fun WalletScreen(
@@ -79,15 +68,7 @@ fun WalletScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState()),
         ) {
-            // ── Balance card ──────────────────────────────────────────────────
-            if (state.hasWallet) {
-                BalanceCard(
-                    balanceSats = state.balanceSats,
-                    isSyncing = state.syncProgress != SyncProgress.Idle,
-                    onSyncClick = { viewModel.syncWallet() },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                )
-            } else {
+            if (!state.hasWallet) {
                 Text(
                     text = stringResource(R.string.no_wallet_message),
                     style = MaterialTheme.typography.bodyMedium,
@@ -95,10 +76,6 @@ fun WalletScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             }
-
-            // ── Wallet Management ─────────────────────────────────────────────
-
-            SectionHeader(stringResource(R.string.wallet_management))
 
             WalletListItem(
                 icon = Icons.Default.Add,
@@ -115,36 +92,6 @@ fun WalletScreen(
                 onClick = {
                     if (state.hasWallet) showImportDialog = true else onNavigate(AppDestination.WalletImport)
                 },
-            )
-
-            // ── Transactions ──────────────────────────────────────────────────
-
-            SectionHeader(stringResource(R.string.transactions))
-
-            WalletListItem(
-                icon = Icons.AutoMirrored.Filled.CallReceived,
-                title = stringResource(R.string.wallet_receive),
-                subtitle = stringResource(R.string.wallet_receive_subtitle),
-                enabled = state.hasWallet,
-                onClick = { onNavigate(AppDestination.WalletReceive) },
-            )
-            HorizontalDivider(modifier = Modifier.padding(start = 72.dp))
-
-            WalletListItem(
-                icon = Icons.AutoMirrored.Filled.CallMade,
-                title = stringResource(R.string.wallet_send),
-                subtitle = stringResource(R.string.wallet_send_subtitle),
-                enabled = state.hasWallet,
-                onClick = { onNavigate(AppDestination.WalletSend) },
-            )
-            HorizontalDivider(modifier = Modifier.padding(start = 72.dp))
-
-            WalletListItem(
-                icon = Icons.Default.List,
-                title = stringResource(R.string.wallet_transactions),
-                subtitle = stringResource(R.string.wallet_transactions_subtitle),
-                enabled = state.hasWallet,
-                onClick = { onNavigate(AppDestination.WalletTransactions) },
             )
 
             // ── Security ──────────────────────────────────────────────────────
@@ -276,74 +223,6 @@ fun WalletScreen(
 }
 
 // ── Private components ────────────────────────────────────────────────────────
-
-@Composable
-private fun BalanceCard(
-    balanceSats: Long?,
-    isSyncing: Boolean,
-    onSyncClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-            ),
-    ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text =
-                        if (balanceSats != null) {
-                            stringResource(R.string.balance_btc, balanceSats / 100_000_000.0)
-                        } else {
-                            stringResource(R.string.balance_unknown)
-                        },
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-                IconButton(
-                    onClick = onSyncClick,
-                    enabled = !isSyncing,
-                ) {
-                    if (isSyncing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = stringResource(R.string.sync_wallet),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
-                }
-            }
-            if (balanceSats != null) {
-                Text(
-                    text = stringResource(R.string.balance_sats, balanceSats),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                    modifier = Modifier.align(Alignment.Start),
-                )
-            }
-        }
-    }
-}
 
 @Composable
 private fun SectionHeader(

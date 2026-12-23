@@ -49,6 +49,8 @@ import com.possatstack.app.ui.settings.LightningEngineScreen
 import com.possatstack.app.ui.settings.SettingsScreen
 import com.possatstack.app.ui.settings.SettingsViewModel
 import com.possatstack.app.ui.theme.PosTheme
+import com.possatstack.app.ui.wallet.WalletScreen
+import com.possatstack.app.ui.wallet.WalletViewModel
 import com.possatstack.app.ui.wallet.seedphrase.SeedPhraseWarningScreen
 import com.possatstack.app.wallet.FakeOnChainWalletEngine
 import com.possatstack.app.wallet.WalletError
@@ -69,6 +71,8 @@ import com.possatstack.app.wallet.payment.ChargePayload
 import com.possatstack.app.wallet.payment.ChargeRecord
 import com.possatstack.app.wallet.payment.DefaultPaymentOrchestrator
 import com.possatstack.app.wallet.payment.FakeChargeRecordStore
+import com.possatstack.app.wallet.payout.fakeAutoPayouts
+import com.possatstack.app.wallet.payout.fakePayoutCoordinator
 import com.possatstack.app.wallet.rate.CurrencyCode
 import com.possatstack.app.wallet.rate.FakeExchangeRateProvider
 import com.possatstack.app.wallet.rate.FiatAmount
@@ -96,7 +100,7 @@ class ScreenGalleryTest {
     private val settings = FakeStoreSettings(StoreProfile("Padaria Exemplo", CurrencyCode.BRL))
     private val connector = FakeStablecoinConnector(DollarState.Available(isOn = true))
     private val orchestrator =
-        DefaultPaymentOrchestrator(FakeOnChainWalletEngine(), engine, rates, records, scope, Long.MAX_VALUE)
+        DefaultPaymentOrchestrator(engine, rates, records, scope)
     private val creator = ChargeCreator(orchestrator, engine)
     private val sales =
         SalesRepository(engine, orchestrator, records, rates, settings, fakeSendCoordinator(engine), connector)
@@ -146,14 +150,7 @@ class ScreenGalleryTest {
                 onDismiss = {},
                 onPaid = {},
                 onRetried = {},
-                viewModel =
-                    ChargeDetailsViewModel(
-                        orchestrator,
-                        FakeOnChainWalletEngine(),
-                        creator,
-                        id,
-                        System::currentTimeMillis,
-                    ),
+                viewModel = ChargeDetailsViewModel(orchestrator, creator, id, System::currentTimeMillis),
             )
         }
 
@@ -279,6 +276,24 @@ class ScreenGalleryTest {
         shot("settings-top")
         compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
         shot("settings-bottom")
+    }
+
+    @Test
+    fun walletManagement() {
+        val sends = fakeSendCoordinator(engine)
+        val payouts = fakePayoutCoordinator()
+        val viewModel =
+            WalletViewModel(
+                FakeOnChainWalletEngine().apply { hasWalletValue = true },
+                engine,
+                settings,
+                records,
+                sends,
+                payouts,
+                fakeAutoPayouts(payouts = payouts, sends = sends),
+            )
+        show(R.string.wallet_management) { WalletScreen(onNavigate = {}, viewModel = viewModel) }
+        shot("wallet-management")
     }
 
     @Test

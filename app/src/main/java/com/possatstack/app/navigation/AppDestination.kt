@@ -78,19 +78,10 @@ sealed interface AppDestination {
     data object WalletImport : AppDestination
 
     @Serializable
-    data object WalletReceive : AppDestination
-
-    @Serializable
-    data object WalletSend : AppDestination
-
-    @Serializable
     data object SeedPhraseWarning : AppDestination
 
     @Serializable
     data object WalletSeedPhrase : AppDestination
-
-    @Serializable
-    data object WalletTransactions : AppDestination
 
     /**
      * Generic QR-scanner module. The caller listens for a result on its own

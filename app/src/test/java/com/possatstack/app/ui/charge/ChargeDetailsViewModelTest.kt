@@ -3,7 +3,6 @@ package com.possatstack.app.ui.charge
 import com.possatstack.app.MainDispatcherRule
 import com.possatstack.app.store.FakeStoreSettings
 import com.possatstack.app.store.StoreProfile
-import com.possatstack.app.wallet.FakeOnChainWalletEngine
 import com.possatstack.app.wallet.WalletError
 import com.possatstack.app.wallet.lightning.FakeLightningEngine
 import com.possatstack.app.wallet.lightning.LightningUnavailableReason
@@ -37,7 +36,6 @@ class ChargeDetailsViewModelTest {
     private fun TestScope.newViewModel(charge: Charge) =
         ChargeDetailsViewModel(
             orchestrator = orchestrator,
-            walletEngine = FakeOnChainWalletEngine(),
             chargeCreator = ChargeCreator(orchestrator, FakeLightningEngine()),
             chargeId = charge.id,
             now = { testScheduler.currentTime },
@@ -61,9 +59,9 @@ class ChargeDetailsViewModelTest {
             val charge = newCharge()
             val viewModel = newViewModel(charge)
             runCurrent()
-            orchestrator.emitStatus(charge.id, ChargeStatus.Detected(null))
+            orchestrator.emitStatus(charge.id, ChargeStatus.Detected)
             runCurrent()
-            assertEquals(ChargeStatus.Detected(null), viewModel.state.value.status)
+            assertEquals(ChargeStatus.Detected, viewModel.state.value.status)
             orchestrator.emitStatus(charge.id, ChargeStatus.Paid("payment-1", 42L))
             runCurrent()
             assertEquals(ChargeStatus.Paid("payment-1", 42L), viewModel.state.value.status)
