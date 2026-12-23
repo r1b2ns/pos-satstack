@@ -2,19 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.NFC" />
     <uses-permission android:name="android.permission.CAMERA" />
-
-    <!--
-        NFC is optional: POS devices without NFC hardware still install the app;
-        the signer picker simply hides the TAPSIGNER entry on those devices.
-    -->
-    <uses-feature
-        android:name="android.hardware.nfc"
-        android:required="false" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <!--
         Camera is optional: handsets without a camera still install; the
@@ -46,11 +35,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <service
-            android:name=".service.WalletSyncService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
 
     </application>
 </manifest>

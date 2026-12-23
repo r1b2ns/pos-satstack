@@ -48,6 +48,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.possatstack.app.R
 import com.possatstack.app.ui.components.PrimaryButton
+import com.possatstack.app.ui.security.BlockScreenCapture
 import com.possatstack.app.ui.theme.BitcoinOrange
 import com.possatstack.app.ui.wallet.WalletViewModel
 import com.possatstack.app.util.generateQrBitmap
@@ -78,10 +79,19 @@ fun WalletSeedPhraseScreen(
         onDispose { viewModel.clearMnemonicFromState() }
     }
 
+    BlockScreenCapture()
+
     val mnemonic = state.mnemonic
     val words = mnemonic?.split(" ") ?: emptyList()
     var selectedTab by remember { mutableStateOf(BackupTab.Seeds) }
     var hasBackedUp by remember { mutableStateOf(false) }
+    var quiz by remember { mutableStateOf<BackupQuiz?>(null) }
+
+    val currentQuiz = quiz
+    if (currentQuiz != null && onContinue != null) {
+        BackupQuizContent(quiz = currentQuiz, onSolved = onContinue, onShowWords = { quiz = null })
+        return
+    }
 
     Column(
         modifier =
@@ -123,9 +133,9 @@ fun WalletSeedPhraseScreen(
         if (onContinue != null) {
             Spacer(Modifier.height(16.dp))
             ConfirmAndContinue(
-                checked = hasBackedUp,
+                checked = hasBackedUp && words.isNotEmpty(),
                 onCheckedChange = { hasBackedUp = it },
-                onContinue = onContinue,
+                onContinue = { quiz = BackupQuiz.of(words) },
             )
         }
     }
@@ -318,7 +328,7 @@ private fun ConfirmAndContinue(
         }
         Spacer(Modifier.height(8.dp))
         PrimaryButton(
-            label = stringResource(R.string.welcome_continue),
+            label = stringResource(R.string.send_continue),
             enabled = checked,
             onClick = onContinue,
         )

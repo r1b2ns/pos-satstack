@@ -5,6 +5,7 @@ import android.graphics.Color
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import java.util.Locale
 
 /**
  * Generates a square QR code [Bitmap] for the given [content].
@@ -26,3 +27,5 @@ fun generateQrBitmap(
     }
     return bitmap
 }
+
+fun lightningQrContent(bolt11: String): String = "LIGHTNING:" + bolt11.uppercase(Locale.ROOT)

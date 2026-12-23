@@ -131,6 +131,7 @@ private fun IntroStepContent(
             text = step.title,
             color = titleColor,
             fontSize = 28.sp,
+            lineHeight = 34.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
@@ -142,6 +143,7 @@ private fun IntroStepContent(
             text = step.description,
             color = descriptionColor,
             fontSize = 16.sp,
+            lineHeight = 24.sp,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )

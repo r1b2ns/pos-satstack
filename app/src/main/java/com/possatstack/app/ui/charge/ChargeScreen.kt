@@ -1,320 +1,206 @@
 package com.possatstack.app.ui.charge
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Backspace
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.possatstack.app.R
-import com.possatstack.app.ui.theme.BitcoinOrange
-import com.possatstack.app.util.SatsFormatter
+import com.possatstack.app.ui.components.AmountDisplay
+import com.possatstack.app.ui.components.KeyValueRow
+import com.possatstack.app.ui.components.Keypad
+import com.possatstack.app.ui.components.PosCard
+import com.possatstack.app.ui.components.PrimaryButton
+import com.possatstack.app.ui.components.fiatText
+import com.possatstack.app.ui.components.satsText
+import com.possatstack.app.ui.theme.PosMuted
+import com.possatstack.app.util.FiatFormatter
+import com.possatstack.app.wallet.rate.FiatAmount
 
-private val KeypadTextColor = Color.Black
-private val KeypadDividerColor = Color(0xFFEEEEEE)
-private val BackspaceIconColor = Color(0xFFE53935)
-private val ChargeButtonDisabledColor = Color(0xFFE0E0E0)
-private val ChargeButtonDisabledContent = Color(0xFF9E9E9E)
+private const val MEMO_MAX_LENGTH = 100
+private val COMPACT_HEIGHT = 520.dp
+private val COMPACT_FIXED_HEIGHT = 250.dp
 
 @Composable
 fun ChargeScreen(
     onChargeCreated: (chargeId: String) -> Unit,
+    onOpenSales: () -> Unit,
     viewModel: ChargeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
+    var isEditingMemo by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(state.errorMessage) {
-        state.errorMessage?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.clearError()
-        }
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refresh()
+        onPauseOrDispose { }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.White)) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-        ) {
+    state.problem?.let { problem ->
+        BackHandler(onBack = viewModel::dismissProblem)
+        ChargeProblemContent(
+            problem = problem,
+            isRetrying = state.isCreating,
+            onRetry = { viewModel.createCharge(onChargeCreated) },
+            onBack = viewModel::dismissProblem,
+        )
+        return
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().background(Color.White)) {
+        val isCompact = maxHeight < COMPACT_HEIGHT
+        val keyHeight = if (isCompact) ((maxHeight - COMPACT_FIXED_HEIGHT) / 4).coerceIn(40.dp, 56.dp) else 56.dp
+
+        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(bottom = 12.dp)) {
+            TodaySales(total = state.todayTotal, onClick = onOpenSales)
+
             AmountDisplay(
-                amountSats = state.amountInput,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
+                text = FiatFormatter.format(state.amount),
+                caption = amountCaption(state.amount, state.estimatedSats),
+                maxFontSize = if (isCompact) 36.sp else 52.sp,
+                modifier = Modifier.fillMaxWidth().weight(1f),
             )
 
+            MemoButton(memo = state.memo, onClick = { isEditingMemo = true })
+
             Keypad(
-                showEditKeys = state.amountInput != "0",
+                keyHeight = keyHeight,
+                showEditKeys = state.amount.minorUnits > 0,
                 onDigit = viewModel::appendDigit,
                 onClear = viewModel::clearAmount,
                 onBackspace = viewModel::backspace,
             )
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(if (isCompact) 4.dp else 12.dp))
 
-            ChargeButton(
-                enabled = state.amountInput != "0" && !state.isCreating,
+            PrimaryButton(
+                label =
+                    if (state.amount.minorUnits > 0) {
+                        stringResource(R.string.charge_amount, FiatFormatter.format(state.amount))
+                    } else {
+                        stringResource(R.string.charge)
+                    },
+                enabled = state.canCharge,
                 isLoading = state.isCreating,
-                onClick = { viewModel.createOnChainCharge(onChargeCreated) },
+                onClick = { viewModel.createCharge(onChargeCreated) },
             )
         }
-
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            snackbar = { data -> Snackbar(snackbarData = data) },
-        )
     }
-}
 
-@Composable
-private fun AmountDisplay(
-    amountSats: String,
-    modifier: Modifier = Modifier,
-) {
-    val displayText = "₿${SatsFormatter.format(amountSats)}"
-    var amountFontSize by remember(displayText) { mutableStateOf(64.sp) }
-
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(
-            text = displayText,
-            fontSize = amountFontSize,
-            fontWeight = FontWeight.Bold,
-            color = KeypadTextColor,
-            maxLines = 1,
-            softWrap = false,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-            textAlign = TextAlign.Center,
-            onTextLayout = { result ->
-                if (result.didOverflowWidth && amountFontSize.value > 24f) {
-                    amountFontSize = (amountFontSize.value * 0.9f).sp
-                }
+    if (isEditingMemo) {
+        MemoDialog(
+            memo = state.memo,
+            onDismiss = { isEditingMemo = false },
+            onSave = {
+                viewModel.setMemo(it)
+                isEditingMemo = false
             },
         )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.charge_sats_label),
-            fontSize = 18.sp,
-            color = KeypadTextColor.copy(alpha = 0.6f),
-        )
     }
 }
 
 @Composable
-private fun Keypad(
-    showEditKeys: Boolean,
-    onDigit: (Int) -> Unit,
-    onClear: () -> Unit,
-    onBackspace: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        KeypadRow {
-            DigitKey(1, onDigit)
-            KeypadColumnDivider()
-            DigitKey(2, onDigit)
-            KeypadColumnDivider()
-            DigitKey(3, onDigit)
-        }
-        KeypadRowDivider()
-        KeypadRow {
-            DigitKey(4, onDigit)
-            KeypadColumnDivider()
-            DigitKey(5, onDigit)
-            KeypadColumnDivider()
-            DigitKey(6, onDigit)
-        }
-        KeypadRowDivider()
-        KeypadRow {
-            DigitKey(7, onDigit)
-            KeypadColumnDivider()
-            DigitKey(8, onDigit)
-            KeypadColumnDivider()
-            DigitKey(9, onDigit)
-        }
-        KeypadRowDivider()
-        KeypadRow {
-            if (showEditKeys) {
-                TextKey(label = stringResource(R.string.charge_key_clear), onClick = onClear)
-            } else {
-                EmptyKey()
-            }
-            KeypadColumnDivider()
-            DigitKey(0, onDigit)
-            KeypadColumnDivider()
-            if (showEditKeys) {
-                BackspaceKey(onClick = onBackspace)
-            } else {
-                EmptyKey()
-            }
-        }
-    }
-}
-
-@Composable
-private fun RowScope.EmptyKey() {
-    Box(modifier = Modifier.weight(1f))
-}
-
-@Composable
-private fun KeypadRow(content: @Composable RowScope.() -> Unit) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(64.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
-}
-
-@Composable
-private fun KeypadRowDivider() {
-    HorizontalDivider(
-        thickness = 1.dp,
-        color = KeypadDividerColor,
-    )
-}
-
-@Composable
-private fun KeypadColumnDivider() {
-    VerticalDivider(
-        modifier = Modifier.height(40.dp),
-        thickness = 1.dp,
-        color = KeypadDividerColor,
-    )
-}
-
-@Composable
-private fun RowScope.DigitKey(
-    digit: Int,
-    onDigit: (Int) -> Unit,
-) {
-    TextKey(label = digit.toString(), onClick = { onDigit(digit) })
-}
-
-@Composable
-private fun RowScope.TextKey(
-    label: String,
+private fun TodaySales(
+    total: FiatAmount?,
     onClick: () -> Unit,
 ) {
-    KeyContainer(onClick = onClick) {
-        Text(
-            text = label,
-            fontSize = 32.sp,
-            color = KeypadTextColor,
-            fontWeight = FontWeight.Medium,
-        )
+    PosCard(modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick)) {
+        KeyValueRow(label = stringResource(R.string.sales_today), value = fiatText(total))
     }
 }
 
 @Composable
-private fun RowScope.BackspaceKey(onClick: () -> Unit) {
-    KeyContainer(onClick = onClick) {
+private fun MemoButton(
+    memo: String,
+    onClick: () -> Unit,
+) {
+    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Icon(
-            imageVector = Icons.AutoMirrored.Filled.Backspace,
-            contentDescription = stringResource(R.string.charge_key_backspace),
-            tint = BackspaceIconColor,
+            imageVector = Icons.Default.Edit,
+            contentDescription = null,
+            tint = PosMuted,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = memo.ifEmpty { stringResource(R.string.charge_memo_add) },
+            color = PosMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 @Composable
-private fun RowScope.KeyContainer(
-    onClick: () -> Unit,
-    content: @Composable () -> Unit,
+private fun MemoDialog(
+    memo: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
 ) {
-    Box(
-        modifier =
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .height(64.dp)
-                .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-        content = { content() },
+    var text by rememberSaveable { mutableStateOf(memo) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.charge_memo_title)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it.take(MEMO_MAX_LENGTH) },
+                supportingText = { Text(stringResource(R.string.charge_memo_hint)) },
+                singleLine = true,
+                keyboardOptions =
+                    KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Done,
+                    ),
+                keyboardActions = KeyboardActions(onDone = { onSave(text) }),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onSave(text) }) { Text(stringResource(R.string.save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
 @Composable
-private fun ChargeButton(
-    enabled: Boolean,
-    isLoading: Boolean,
-    onClick: () -> Unit,
-) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        colors =
-            ButtonDefaults.buttonColors(
-                containerColor = BitcoinOrange,
-                contentColor = Color.White,
-                disabledContainerColor = ChargeButtonDisabledColor,
-                disabledContentColor = ChargeButtonDisabledContent,
-            ),
-        shape = RoundedCornerShape(32.dp),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-    ) {
-        if (isLoading) {
-            CircularProgressIndicator(
-                modifier = Modifier.height(24.dp),
-                strokeWidth = 2.dp,
-                color = Color.White,
-            )
-        } else {
-            Text(
-                text = stringResource(R.string.charge),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+private fun amountCaption(
+    amount: FiatAmount,
+    estimatedSats: Long?,
+): String =
+    when {
+        amount.minorUnits == 0L -> stringResource(R.string.charge_enter_amount)
+        estimatedSats != null -> stringResource(R.string.approximately, satsText(estimatedSats))
+        else -> ""
     }
-}

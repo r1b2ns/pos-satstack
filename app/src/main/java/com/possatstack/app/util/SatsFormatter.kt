@@ -1,5 +1,6 @@
 package com.possatstack.app.util
 
+import java.text.NumberFormat
 import java.util.Locale
 
 object SatsFormatter {
@@ -13,4 +14,9 @@ object SatsFormatter {
         val value = rawSats.toLongOrNull() ?: return rawSats
         return String.format(Locale.US, "%,d", value)
     }
+
+    fun format(
+        sats: Long,
+        locale: Locale = Locale.getDefault(),
+    ): String = NumberFormat.getIntegerInstance(locale).format(sats)
 }

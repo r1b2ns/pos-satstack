@@ -1,5 +1,8 @@
 package com.possatstack.app.wallet
 
+import com.possatstack.app.wallet.lightning.LightningUnavailableReason
+import com.possatstack.app.wallet.lightning.UnsupportedKind
+
 /**
  * Library-agnostic error surface for on-chain wallet operations.
  *
@@ -37,6 +40,40 @@ sealed class WalletError(message: String? = null, cause: Throwable? = null) : Ru
 
     /** Engine has no loaded wallet — caller must create or import one first. */
     data object NoWallet : WalletError("No wallet loaded")
+
+    data class LightningUnavailable(
+        val reason: LightningUnavailableReason,
+    ) : WalletError("Lightning unavailable: $reason")
+
+    data class RateUnavailable(
+        override val cause: Throwable? = null,
+    ) : WalletError("Exchange rate unavailable", cause)
+
+    data object InvoiceExpired : WalletError("Invoice expired")
+
+    data object WrongNetwork : WalletError("Payment request belongs to another network")
+
+    data object OwnInvoice : WalletError("Invoice was created by this wallet")
+
+    data object AlreadyPaid : WalletError("Invoice was already paid or has a payment in progress")
+
+    data object SendInProgress : WalletError("A payment is still in progress")
+
+    data object FeeChanged : WalletError("Fee changed since it was shown")
+
+    data object AmountOutOfRange : WalletError("Amount is not accepted by the recipient")
+
+    data object RecipientUnavailable : WalletError("The recipient did not answer")
+
+    data object QuoteExpired : WalletError("The quote expired")
+
+    data object RouteUnavailable : WalletError("This network is not available now")
+
+    data object UnsafeAddress : WalletError("Money sent to this address cannot be recovered")
+
+    data class UnsupportedRequest(val kind: UnsupportedKind) : WalletError("Unsupported payment request: $kind")
+
+    data class SendRejected(val reason: WalletError) : WalletError("Nothing was sent: ${reason.message}", reason)
 
     /** Anything else from the underlying engine; prefer mapping to a specific case. */
     data class Unknown(override val cause: Throwable) : WalletError("Unknown wallet error", cause)

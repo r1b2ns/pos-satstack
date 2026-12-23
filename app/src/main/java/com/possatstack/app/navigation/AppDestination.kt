@@ -12,6 +12,9 @@ sealed interface AppDestination {
     data object OnboardingSetup : AppDestination
 
     @Serializable
+    data object StoreSetup : AppDestination
+
+    @Serializable
     data object Charge : AppDestination
 
     /** Details screen for an active charge: QR + payment-status tracking. */
@@ -19,7 +22,52 @@ sealed interface AppDestination {
     data class ChargeDetails(val chargeId: String) : AppDestination
 
     @Serializable
+    data class ChargePaid(val chargeId: String) : AppDestination
+
+    @Serializable
+    data object Sales : AppDestination
+
+    @Serializable
+    data class SaleDetail(val saleId: String) : AppDestination
+
+    @Serializable
+    data object Statement : AppDestination
+
+    @Serializable
+    data class StatementDetail(val entryId: String) : AppDestination
+
+    @Serializable
     data object Settings : AppDestination
+
+    @Serializable
+    data object StoreEdit : AppDestination
+
+    @Serializable
+    data object LightningEngine : AppDestination
+
+    @Serializable
+    data object Dollar : AppDestination
+
+    @Serializable
+    data object Payout : AppDestination
+
+    @Serializable
+    data class PayoutDetail(val payoutId: String) : AppDestination
+
+    @Serializable
+    data object PayoutHistory : AppDestination
+
+    @Serializable
+    data object AutoPayout : AppDestination
+
+    @Serializable
+    data class Send(val retryOf: String? = null, val refundOf: String? = null) : AppDestination
+
+    @Serializable
+    data class SendDetail(val sendId: String) : AppDestination
+
+    @Serializable
+    data object SendHistory : AppDestination
 
     // ── Wallet ───────────────────────────────────────────────────────────────
 
@@ -30,24 +78,10 @@ sealed interface AppDestination {
     data object WalletImport : AppDestination
 
     @Serializable
-    data object WalletReceive : AppDestination
-
-    @Serializable
-    data object WalletSend : AppDestination
+    data object SeedPhraseWarning : AppDestination
 
     @Serializable
     data object WalletSeedPhrase : AppDestination
-
-    /**
-     * Onboarding-only seed-phrase backup screen. Same UI as
-     * [WalletSeedPhrase] but with the "I have backed up my seeds" checkbox
-     * and a Continue button — gating advancement to the charge screen.
-     */
-    @Serializable
-    data object WalletBackup : AppDestination
-
-    @Serializable
-    data object WalletTransactions : AppDestination
 
     /**
      * Generic QR-scanner module. The caller listens for a result on its own

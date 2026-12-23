@@ -1,5 +1,8 @@
 # Fase 5 — Expansion plan
 
+> **Historical.** The app is now Lightning-first, built on the Breez SDK instead of LDK
+> Node, and on-chain is unplugged. See the [README](../README.md) for the current state.
+
 > Scope: everything that remains of the wallet abstraction roadmap after
 > Fases 1 through 4 have shipped. Each section below is an **independent
 > epic** — pick one, ignore the others, nothing in this phase forces a

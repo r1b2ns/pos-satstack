@@ -1,4 +1,8 @@
-# Wallet Architecture
+# On-chain Wallet Architecture
+
+> **Dormant.** On-chain is unplugged from the app for now. Only creating, storing and
+> restoring the recovery phrase is still in use. This document is kept for when
+> on-chain comes back. For the current app, see the [README](../README.md).
 
 This document describes how the on-chain wallet stack is wired: the
 library-agnostic contracts, the current concrete implementations, the

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -6,6 +8,32 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt.android)
+}
+
+val localProperties =
+    Properties().apply {
+        val file = rootProject.file("local.properties")
+        if (file.exists()) file.inputStream().use { load(it) }
+    }
+
+fun localOrEnv(
+    property: String,
+    env: String,
+): String? = localProperties.getProperty(property)?.trim() ?: System.getenv(env)?.trim()
+
+val breezApiKey: String = localOrEnv("breez.apiKey", "BREEZ_API_KEY").orEmpty()
+val lightningNetwork: String = (localOrEnv("lightning.network", "LIGHTNING_NETWORK") ?: "regtest").lowercase()
+val debugApplicationIdSuffix: String =
+    localOrEnv("debug.applicationIdSuffix", "DEBUG_APPLICATION_ID_SUFFIX").orEmpty()
+val abiFilterList: List<String> =
+    localOrEnv("abi.filters", "ABI_FILTERS")
+        .orEmpty()
+        .split(",")
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+
+require(lightningNetwork == "mainnet" || lightningNetwork == "regtest") {
+    "lightning.network must be mainnet or regtest, got '$lightningNetwork'"
 }
 
 android {
@@ -29,9 +57,20 @@ android {
         // wired in WalletModule but currently inactive — flip the @Binds and
         // change this value to "kyoto" to switch.
         buildConfigField("String", "CHAIN_BACKEND", "\"esplora\"")
+        buildConfigField("String", "BREEZ_API_KEY", "\"$breezApiKey\"")
+        buildConfigField("String", "LIGHTNING_NETWORK", "\"$lightningNetwork\"")
+
+        if (abiFilterList.isNotEmpty()) {
+            ndk {
+                abiFilters += abiFilterList
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            if (debugApplicationIdSuffix.isNotEmpty()) applicationIdSuffix = debugApplicationIdSuffix
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -56,12 +95,29 @@ android {
         buildConfig = true
     }
 
+    sourceSets {
+        getByName("test").java.srcDir("src/sharedTest/java")
+        getByName("androidTest").java.srcDir("src/sharedTest/java")
+    }
+
     testOptions {
         unitTests {
             // Return default values (0/null) from unmocked android.* calls so
             // code that logs via android.util.Log doesn't blow up in plain
             // JVM unit tests.
             isReturnDefaultValues = true
+        }
+    }
+}
+
+val missingBreezKeyForMainnet = lightningNetwork == "mainnet" && breezApiKey.isEmpty()
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        if (missingBreezKeyForMainnet) {
+            throw GradleException(
+                "Release build on mainnet needs breez.apiKey in local.properties or BREEZ_API_KEY in the environment",
+            )
         }
     }
 }
@@ -81,6 +137,7 @@ dependencies {
     // inativo mas wired em WalletModule). Uma única artifact serve ambos —
     // o swap vive em WalletModule.@Binds + CHAIN_BACKEND em defaultConfig.
     implementation(libs.bdk.android)
+    implementation(libs.breez.sdk.spark)
     // implementation(libs.floresta)    // ao trocar para Floresta
     implementation(libs.zxing.core)
     implementation(libs.androidx.camera.core)
