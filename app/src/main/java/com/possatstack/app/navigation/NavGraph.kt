@@ -33,6 +33,7 @@ import com.possatstack.app.ui.charge.ChargeDetailsScreen
 import com.possatstack.app.ui.charge.ChargePaidScreen
 import com.possatstack.app.ui.charge.ChargeScreen
 import com.possatstack.app.ui.components.SyncProgressToast
+import com.possatstack.app.ui.dollar.DollarScreen
 import com.possatstack.app.ui.onboarding.OnboardingSetupScreen
 import com.possatstack.app.ui.onboarding.StoreSetupScreen
 import com.possatstack.app.ui.onboarding.WelcomeCarouselScreen
@@ -215,6 +216,10 @@ fun AppNavGraph(navController: NavHostController) {
 
             composable<AppDestination.Settings> {
                 SettingsScreen(onNavigate = navController::open)
+            }
+
+            composable<AppDestination.Dollar> {
+                DollarScreen(onBackup = { navController.open(AppDestination.SeedPhraseWarning) })
             }
 
             composable<AppDestination.StoreEdit> {

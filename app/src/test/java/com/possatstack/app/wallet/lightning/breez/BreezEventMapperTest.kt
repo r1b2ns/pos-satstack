@@ -1,11 +1,13 @@
 package com.possatstack.app.wallet.lightning.breez
 
+import breez_sdk_spark.ConversionDetails
 import breez_sdk_spark.ConversionInfo
 import breez_sdk_spark.ConversionPurpose
 import breez_sdk_spark.ConversionStatus
 import breez_sdk_spark.PaymentDetails
 import breez_sdk_spark.PaymentType
 import breez_sdk_spark.SdkEvent
+import com.possatstack.app.wallet.lightning.KeptIn
 import com.possatstack.app.wallet.lightning.LightningEvent
 import com.possatstack.app.wallet.lightning.LightningPayment
 import org.junit.Assert.assertEquals
@@ -97,5 +99,18 @@ class BreezEventMapperTest {
         assertNull(BreezEventMapper.toLightningEvent(SdkEvent.PaymentSucceeded(received)))
         assertNull(BreezEventMapper.toSentPayment(breezPayment(type = PaymentType.SEND, details = details)))
         assertEquals("payment-1", BreezEventMapper.toSentPayment(breezPayment(type = PaymentType.SEND))?.id)
+    }
+
+    @Test
+    fun `a receipt tells where the money stayed`() {
+        mapOf(
+            ConversionStatus.COMPLETED to KeptIn.DOLLAR,
+            ConversionStatus.PENDING to KeptIn.CONVERTING,
+            ConversionStatus.REFUNDED to KeptIn.BITCOIN,
+        ).forEach { (status, keptIn) ->
+            val payment = breezPayment().copy(conversionDetails = ConversionDetails(status, emptyList()))
+            assertEquals(keptIn, BreezEventMapper.toLightningPayment(payment)?.keptIn)
+        }
+        assertNull(BreezEventMapper.toLightningPayment(breezPayment())?.keptIn)
     }
 }

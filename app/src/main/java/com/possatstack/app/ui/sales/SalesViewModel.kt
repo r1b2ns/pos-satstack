@@ -25,6 +25,7 @@ class SalesViewModel
             val balance: LightningBalance? = null,
             val day: SalesDay? = null,
             val isUnavailable: Boolean = false,
+            val isDollarFailing: Boolean = false,
         )
 
         private val _state = MutableStateFlow(State())
@@ -43,7 +44,7 @@ class SalesViewModel
                     try {
                         val balance = repository.balance()
                         val day = repository.today()
-                        _state.value = State(balance, day)
+                        _state.value = State(balance, day, isDollarFailing = repository.isDollarFailing)
                     } catch (exception: CancellationException) {
                         throw exception
                     } catch (exception: Exception) {

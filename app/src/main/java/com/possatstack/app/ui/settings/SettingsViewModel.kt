@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.possatstack.app.store.StoreProfile
 import com.possatstack.app.store.StoreSettings
+import com.possatstack.app.wallet.dollar.DollarState
+import com.possatstack.app.wallet.dollar.StablecoinConnector
 import com.possatstack.app.wallet.lightning.LightningEngine
 import com.possatstack.app.wallet.lightning.LightningEngineState
 import com.possatstack.app.wallet.rate.CurrencyCode
@@ -18,10 +20,12 @@ class SettingsViewModel
     constructor(
         private val settings: StoreSettings,
         private val engine: LightningEngine,
+        connector: StablecoinConnector,
     ) : ViewModel() {
         val profile: StateFlow<StoreProfile?> = settings.profile
         val isBackupConfirmed: StateFlow<Boolean> = settings.isBackupConfirmed
         val engineState: StateFlow<LightningEngineState> = engine.state
+        val dollarState: StateFlow<DollarState> = connector.state
         val lastSyncedAtEpochMs: StateFlow<Long?> = engine.lastSyncedAtEpochMs
 
         fun saveStore(name: String): Boolean {

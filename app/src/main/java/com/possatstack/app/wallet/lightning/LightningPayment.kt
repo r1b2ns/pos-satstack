@@ -6,4 +6,7 @@ data class LightningPayment(
     val amountSats: Long,
     val memo: String?,
     val atEpochMs: Long,
+    val keptIn: KeptIn? = null,
 )
+
+enum class KeptIn { DOLLAR, CONVERTING, BITCOIN }

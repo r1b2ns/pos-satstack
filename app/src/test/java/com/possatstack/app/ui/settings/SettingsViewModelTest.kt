@@ -3,6 +3,7 @@ package com.possatstack.app.ui.settings
 import com.possatstack.app.MainDispatcherRule
 import com.possatstack.app.store.FakeStoreSettings
 import com.possatstack.app.store.StoreProfile
+import com.possatstack.app.wallet.dollar.FakeStablecoinConnector
 import com.possatstack.app.wallet.lightning.FakeLightningEngine
 import com.possatstack.app.wallet.lightning.LightningEngineState
 import com.possatstack.app.wallet.lightning.LightningUnavailableReason
@@ -24,7 +25,7 @@ class SettingsViewModelTest {
 
     private val settings = FakeStoreSettings()
     private val engine = FakeLightningEngine()
-    private val viewModel = SettingsViewModel(settings, engine)
+    private val viewModel = SettingsViewModel(settings, engine, FakeStablecoinConnector())
 
     @Test
     fun `saves the store name without extra spaces`() {

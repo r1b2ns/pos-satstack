@@ -34,6 +34,7 @@ import com.possatstack.app.ui.theme.PosMuted
 import com.possatstack.app.ui.theme.PosSuccess
 import com.possatstack.app.ui.theme.PosWarning
 import com.possatstack.app.util.PosDateFormat
+import com.possatstack.app.wallet.lightning.KeptIn
 
 @Composable
 fun SaleDetailScreen(
@@ -100,6 +101,7 @@ private fun SaleDetailContent(
             KeyValueRow(stringResource(R.string.receipt_time), PosDateFormat.dateTime(sale.atEpochMs))
             sale.memo?.let { KeyValueRow(stringResource(R.string.receipt_memo), it) }
             sale.rate?.let { KeyValueRow(stringResource(R.string.receipt_rate), rateText(it)) }
+            sale.keptIn?.let { KeyValueRow(stringResource(R.string.sale_kept_in), stringResource(it.label())) }
             KeyValueRow(stringResource(R.string.sale_network), stringResource(R.string.sale_lightning))
             KeyValueRow(stringResource(R.string.sale_id), sale.id)
         }
@@ -111,3 +113,10 @@ private fun SaleDetailContent(
         }
     }
 }
+
+private fun KeptIn.label(): Int =
+    when (this) {
+        KeptIn.DOLLAR -> R.string.sale_kept_dollar
+        KeptIn.CONVERTING -> R.string.sale_kept_converting
+        KeptIn.BITCOIN -> R.string.sale_kept_bitcoin
+    }

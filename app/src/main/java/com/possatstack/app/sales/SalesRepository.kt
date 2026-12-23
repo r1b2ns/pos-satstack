@@ -2,8 +2,10 @@ package com.possatstack.app.sales
 
 import com.possatstack.app.store.StoreSettings
 import com.possatstack.app.wallet.dollar.DollarAmount
+import com.possatstack.app.wallet.dollar.DollarState
 import com.possatstack.app.wallet.dollar.StablecoinConnector
 import com.possatstack.app.wallet.dollar.balanceOrNull
+import com.possatstack.app.wallet.lightning.KeptIn
 import com.possatstack.app.wallet.lightning.LightningEngine
 import com.possatstack.app.wallet.lightning.LightningEngineState
 import com.possatstack.app.wallet.lightning.LightningEvent
@@ -44,6 +46,7 @@ data class Sale(
     val memo: String?,
     val atEpochMs: Long,
     val refund: SaleRefund? = null,
+    val keptIn: KeptIn? = null,
 ) {
     val refundable: FiatAmount?
         get() {
@@ -129,6 +132,7 @@ class SalesRepository internal constructor(
                     memo = payment.memo?.takeIf { it.isNotBlank() },
                     atEpochMs = payment.atEpochMs,
                     refund = refundOf(fiatAmount, refunds[payment.id].orEmpty()),
+                    keptIn = payment.keptIn,
                 )
             }
         val paidInvoices = payments.mapNotNull { it.invoice }.toSet()
@@ -144,6 +148,9 @@ class SalesRepository internal constructor(
     }
 
     suspend fun sale(id: String): Sale? = today().sales.firstOrNull { it.id == id }
+
+    val isDollarFailing: Boolean
+        get() = (connector.state.value as? DollarState.Available)?.let { it.isOn && it.isFailing } ?: false
 
     suspend fun balance(): LightningBalance {
         val sats = engine.balanceSats()

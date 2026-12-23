@@ -83,6 +83,15 @@ fun SalesScreen(
                 )
             }
         }
+        if (state.isDollarFailing) {
+            item {
+                InfoBanner(
+                    text = stringResource(R.string.dollar_failing),
+                    isWarning = true,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
+            }
+        }
         item { BalanceCard(state.balance, onSend) }
         item { DaySummary(day) }
         item { SectionTitle(stringResource(R.string.sales_list_title)) }

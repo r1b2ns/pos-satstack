@@ -34,6 +34,7 @@ import com.possatstack.app.ui.theme.PosInk
 import com.possatstack.app.ui.theme.PosLine
 import com.possatstack.app.ui.theme.PosMuted
 import com.possatstack.app.util.FiatFormatter
+import com.possatstack.app.wallet.dollar.DollarState
 import com.possatstack.app.wallet.lightning.LightningEngineState
 
 @Composable
@@ -44,6 +45,7 @@ fun SettingsScreen(
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val isBackupConfirmed by viewModel.isBackupConfirmed.collectAsStateWithLifecycle()
     val engineState by viewModel.engineState.collectAsStateWithLifecycle()
+    val dollarState by viewModel.dollarState.collectAsStateWithLifecycle()
     val comingSoon = stringResource(R.string.coming_soon)
 
     Column(
@@ -59,7 +61,9 @@ fun SettingsScreen(
             SettingsRow(
                 title = stringResource(R.string.settings_dollar),
                 subtitle = stringResource(R.string.settings_dollar_subtitle),
-                tag = comingSoon,
+                tag = dollarStateText(dollarState),
+                tone = dollarStateTone(dollarState),
+                onClick = { onNavigate(AppDestination.Dollar) },
             )
             HorizontalDivider(color = PosLine)
             SettingsRow(
@@ -144,6 +148,24 @@ fun engineStateTone(state: LightningEngineState): TagTone =
         LightningEngineState.Ready -> TagTone.SUCCESS
         LightningEngineState.Starting -> TagTone.NEUTRAL
         LightningEngineState.Stopped, is LightningEngineState.Unavailable -> TagTone.WARNING
+    }
+
+@Composable
+private fun dollarStateText(state: DollarState): String =
+    stringResource(
+        when {
+            state !is DollarState.Available -> R.string.engine_unavailable
+            !state.isOn -> R.string.dollar_tag_off
+            state.isFailing -> R.string.dollar_tag_failing
+            else -> R.string.dollar_tag_on
+        },
+    )
+
+private fun dollarStateTone(state: DollarState): TagTone =
+    when {
+        state !is DollarState.Available || !state.isOn -> TagTone.NEUTRAL
+        state.isFailing -> TagTone.WARNING
+        else -> TagTone.SUCCESS
     }
 
 @Composable

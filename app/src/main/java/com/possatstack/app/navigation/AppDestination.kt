@@ -40,6 +40,9 @@ sealed interface AppDestination {
     data object LightningEngine : AppDestination
 
     @Serializable
+    data object Dollar : AppDestination
+
+    @Serializable
     data class Send(val retryOf: String? = null, val refundOf: String? = null) : AppDestination
 
     @Serializable

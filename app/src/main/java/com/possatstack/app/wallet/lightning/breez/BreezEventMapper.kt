@@ -1,10 +1,12 @@
 package com.possatstack.app.wallet.lightning.breez
 
+import breez_sdk_spark.ConversionStatus
 import breez_sdk_spark.Payment
 import breez_sdk_spark.PaymentDetails
 import breez_sdk_spark.PaymentStatus
 import breez_sdk_spark.PaymentType
 import breez_sdk_spark.SdkEvent
+import com.possatstack.app.wallet.lightning.KeptIn
 import com.possatstack.app.wallet.lightning.LightningEvent
 import com.possatstack.app.wallet.lightning.LightningPayment
 import com.possatstack.app.wallet.lightning.SendState
@@ -48,7 +50,15 @@ internal object BreezEventMapper {
                 amountSats = payment.amount.longValueExact(),
                 memo = it.description?.ifEmpty { null },
                 atEpochMs = payment.epochMs(),
+                keptIn = payment.conversionDetails?.status?.let(::toKeptIn),
             )
+        }
+
+    private fun toKeptIn(status: ConversionStatus): KeptIn =
+        when (status) {
+            ConversionStatus.COMPLETED -> KeptIn.DOLLAR
+            ConversionStatus.PENDING -> KeptIn.CONVERTING
+            ConversionStatus.FAILED, ConversionStatus.REFUND_NEEDED, ConversionStatus.REFUNDED -> KeptIn.BITCOIN
         }
 
     fun toSendState(payment: Payment): SendState =

@@ -57,6 +57,7 @@ fun screenChrome(destination: NavDestination?): ScreenChrome =
         destination.hasRoute<AppDestination.Send>() -> ScreenChrome(R.string.send_title)
         destination.hasRoute<AppDestination.SendDetail>() -> ScreenChrome(R.string.send_detail_title)
         destination.hasRoute<AppDestination.SendHistory>() -> ScreenChrome(R.string.sends_title)
+        destination.hasRoute<AppDestination.Dollar>() -> ScreenChrome(R.string.settings_dollar)
         destination.hasRoute<AppDestination.StoreSetup>() -> ScreenChrome(R.string.your_store)
         destination.hasRoute<AppDestination.StoreEdit>() -> ScreenChrome(R.string.your_store)
         destination.hasRoute<AppDestination.LightningEngine>() -> ScreenChrome(R.string.lightning_engine)

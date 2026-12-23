@@ -32,6 +32,7 @@ class SalesViewModelTest {
 
     private val engine = FakeLightningEngine()
     private val rates = FakeExchangeRateProvider()
+    private val connector = FakeStablecoinConnector()
     private val repository =
         SalesRepository(
             engine,
@@ -40,7 +41,7 @@ class SalesViewModelTest {
             rates,
             FakeStoreSettings(),
             fakeSendCoordinator(engine),
-            FakeStablecoinConnector(),
+            connector,
         )
 
     private fun received(
