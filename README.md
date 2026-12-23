@@ -6,6 +6,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/r1b2ns/pos-satstack/actions/workflows/ci.yml"><img src="https://github.com/r1b2ns/pos-satstack/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84" alt="Android 8.0 or newer" />
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF" alt="Kotlin and Jetpack Compose" />
   <img src="https://img.shields.io/badge/Bitcoin-Lightning-F7931A" alt="Bitcoin Lightning Network" />
@@ -103,7 +104,7 @@ Use your own API key and never commit it.
 ./gradlew :app:testDebugUnitTest
 ```
 
-Unit tests use fake engines: no network and no money. Screen tests live in `app/src/androidTest`.
+Unit tests use fake engines: no network and no money. GitHub runs them on every pull request, together with the style check and the debug and release builds. Screen tests live in `app/src/androidTest`.
 
 **Do not run `connectedAndroidTest` on a device that holds a real wallet.** It uninstalls the app at the end, and the wallet goes with it. Use a different `debug.applicationIdSuffix`, install with `adb install -r` and run the tests with `adb shell am instrument`. Classes ending in `ManualTest` talk to the real network.
 
