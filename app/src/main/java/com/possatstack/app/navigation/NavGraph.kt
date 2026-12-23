@@ -29,6 +29,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.possatstack.app.R
+import com.possatstack.app.statement.EntryType
+import com.possatstack.app.statement.StatementEntry
 import com.possatstack.app.ui.charge.ChargeDetailsScreen
 import com.possatstack.app.ui.charge.ChargePaidScreen
 import com.possatstack.app.ui.charge.ChargeScreen
@@ -50,6 +52,7 @@ import com.possatstack.app.ui.send.SendScreen
 import com.possatstack.app.ui.settings.LightningEngineScreen
 import com.possatstack.app.ui.settings.SettingsScreen
 import com.possatstack.app.ui.settings.SettingsViewModel
+import com.possatstack.app.ui.statement.StatementScreen
 import com.possatstack.app.ui.theme.BitcoinOrange
 import com.possatstack.app.ui.theme.PosSuccess
 import com.possatstack.app.ui.wallet.WalletScreen
@@ -218,6 +221,10 @@ fun AppNavGraph(navController: NavHostController) {
                 SendHistoryScreen(onOpen = { navController.open(AppDestination.SendDetail(it)) })
             }
 
+            composable<AppDestination.Statement> {
+                StatementScreen(onOpen = { entry -> entry.detail()?.let(navController::open) })
+            }
+
             composable<AppDestination.Settings> {
                 SettingsScreen(onNavigate = navController::open)
             }
@@ -324,6 +331,17 @@ private fun NavDestination.needsWallet(): Boolean =
 
 private fun NavDestination.showsOnChainSync(): Boolean =
     hasRoute<AppDestination.Wallet>() || hasRoute<AppDestination.WalletTransactions>()
+
+private fun StatementEntry.detail(): AppDestination? {
+    val payout = payout
+    val sendId = sendId
+    return when {
+        payout != null -> AppDestination.PayoutDetail(payout.id)
+        sendId != null -> AppDestination.SendDetail(sendId)
+        type == EntryType.SALE -> AppDestination.SaleDetail(id)
+        else -> null
+    }
+}
 
 private fun NavHostController.open(destination: AppDestination) = navigate(destination) { launchSingleTop = true }
 

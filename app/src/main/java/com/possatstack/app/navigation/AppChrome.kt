@@ -6,6 +6,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -35,6 +36,7 @@ enum class MainTab(
 ) {
     CHARGE(AppDestination.Charge, Icons.Default.Dialpad, R.string.charge),
     SALES(AppDestination.Sales, Icons.AutoMirrored.Filled.ReceiptLong, R.string.tab_sales),
+    STATEMENT(AppDestination.Statement, Icons.Default.SwapVert, R.string.tab_statement),
     SETTINGS(AppDestination.Settings, Icons.Default.Settings, R.string.settings),
 }
 
@@ -51,6 +53,8 @@ fun screenChrome(destination: NavDestination?): ScreenChrome =
         destination.hasRoute<AppDestination.ChargePaid>() -> ScreenChrome(title = null, hasTopBar = false)
         destination.hasRoute<AppDestination.Charge>() -> ScreenChrome(title = null, tab = MainTab.CHARGE)
         destination.hasRoute<AppDestination.Sales>() -> ScreenChrome(R.string.sales_title, tab = MainTab.SALES)
+        destination.hasRoute<AppDestination.Statement>() ->
+            ScreenChrome(R.string.tab_statement, tab = MainTab.STATEMENT)
         destination.hasRoute<AppDestination.Settings>() -> ScreenChrome(R.string.settings, tab = MainTab.SETTINGS)
         destination.hasRoute<AppDestination.ChargeDetails>() -> ScreenChrome(R.string.payment_title)
         destination.hasRoute<AppDestination.SaleDetail>() -> ScreenChrome(R.string.sale_title)
