@@ -1,6 +1,6 @@
 # Security Policy
 
-POS SatStack holds the keys of a wallet with real money, so security reports are taken seriously.
+Marchavo holds the keys of a wallet with real money, so security reports are taken seriously.
 
 ## Reporting a vulnerability
 
