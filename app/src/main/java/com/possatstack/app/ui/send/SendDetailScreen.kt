@@ -31,6 +31,7 @@ import com.possatstack.app.ui.components.KeyValueRow
 import com.possatstack.app.ui.components.PosCard
 import com.possatstack.app.ui.components.PrimaryButton
 import com.possatstack.app.ui.components.SecondaryButton
+import com.possatstack.app.ui.components.dollarText
 import com.possatstack.app.ui.components.rateText
 import com.possatstack.app.ui.components.satsText
 import com.possatstack.app.ui.theme.BitcoinOrange
@@ -134,6 +135,7 @@ private fun SendRows(record: SendRecord) {
             KeyValueRow(stringResource(R.string.send_fee), satsText(record.feeSats))
             KeyValueRow(stringResource(R.string.send_total), satsText(record.totalSats))
         }
+        record.dollars?.let { KeyValueRow(stringResource(R.string.send_from_dollars), dollarText(it)) }
         KeyValueRow(stringResource(R.string.receipt_time), PosDateFormat.dateTime(record.createdAtEpochMs))
         record.recipient?.let { KeyValueRow(stringResource(R.string.send_recipient), it) }
         record.description?.let { KeyValueRow(stringResource(R.string.receipt_memo), it) }

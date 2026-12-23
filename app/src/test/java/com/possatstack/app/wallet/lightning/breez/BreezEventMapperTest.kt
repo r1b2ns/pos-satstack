@@ -1,5 +1,8 @@
 package com.possatstack.app.wallet.lightning.breez
 
+import breez_sdk_spark.ConversionInfo
+import breez_sdk_spark.ConversionPurpose
+import breez_sdk_spark.ConversionStatus
 import breez_sdk_spark.PaymentDetails
 import breez_sdk_spark.PaymentType
 import breez_sdk_spark.SdkEvent
@@ -48,11 +51,11 @@ class BreezEventMapperTest {
     fun `finished sends never look like a sale`() {
         val payment = breezPayment(id = "send-1", type = PaymentType.SEND, fees = 5L)
         assertEquals(
-            LightningEvent.PaymentSent("send-1", 5L),
+            LightningEvent.PaymentSent("send-1", 5L, "lnbcrt1"),
             BreezEventMapper.toLightningEvent(SdkEvent.PaymentSucceeded(payment)),
         )
         assertEquals(
-            LightningEvent.PaymentSendFailed("send-1"),
+            LightningEvent.PaymentSendFailed("send-1", "lnbcrt1"),
             BreezEventMapper.toLightningEvent(SdkEvent.PaymentFailed(payment)),
         )
         val withoutDetails = breezPayment(id = "send-2", type = PaymentType.SEND, details = null)
@@ -74,5 +77,25 @@ class BreezEventMapperTest {
         assertNull(withoutMemo?.memo)
         assertNull(BreezEventMapper.toLightningPayment(breezPayment(type = PaymentType.SEND)))
         assertNull(BreezEventMapper.toLightningPayment(breezPayment(details = null)))
+    }
+
+    @Test
+    fun `conversion steps are neither sales nor sends`() {
+        val info =
+            ConversionInfo.Amm(
+                "pool",
+                "id",
+                ConversionStatus.COMPLETED,
+                null,
+                ConversionPurpose.AutoConversion,
+                null,
+                null,
+            )
+        val details = PaymentDetails.Spark(null, null, info)
+        val received = breezPayment(details = details)
+        assertNull(BreezEventMapper.toLightningPayment(received))
+        assertNull(BreezEventMapper.toLightningEvent(SdkEvent.PaymentSucceeded(received)))
+        assertNull(BreezEventMapper.toSentPayment(breezPayment(type = PaymentType.SEND, details = details)))
+        assertEquals("payment-1", BreezEventMapper.toSentPayment(breezPayment(type = PaymentType.SEND))?.id)
     }
 }

@@ -45,6 +45,7 @@ import com.possatstack.app.ui.components.Keypad
 import com.possatstack.app.ui.components.MessageState
 import com.possatstack.app.ui.components.PosCard
 import com.possatstack.app.ui.components.PrimaryButton
+import com.possatstack.app.ui.components.dollarText
 import com.possatstack.app.ui.components.fiatText
 import com.possatstack.app.ui.components.satsText
 import com.possatstack.app.ui.scanqrcode.ScanQRCodeScreen
@@ -258,8 +259,10 @@ private fun ReviewContent(
                 review.description?.let { KeyValueRow(stringResource(R.string.receipt_memo), it) }
                 KeyValueRow(stringResource(R.string.send_fee), amountWithSats(review.feeFiat, quote.feeSats))
                 KeyValueRow(stringResource(R.string.send_total), amountWithSats(review.totalFiat, quote.totalSats))
+                quote.dollars?.let { KeyValueRow(stringResource(R.string.send_from_dollars), dollarText(it)) }
                 if (review.missingSats == 0L) {
-                    KeyValueRow(stringResource(R.string.send_balance_after), satsText(review.balanceAfterSats))
+                    val left = review.dollarsAfter?.let { dollarText(it) } ?: satsText(review.balanceAfterSats)
+                    KeyValueRow(stringResource(R.string.send_balance_after), left)
                 }
                 if (!isExpired) {
                     KeyValueRow(stringResource(R.string.send_expires), PosDateFormat.countdown(remainingMs))

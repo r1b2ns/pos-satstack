@@ -39,6 +39,7 @@ import com.possatstack.app.ui.send.SendViewModel
 import com.possatstack.app.ui.theme.PosTheme
 import com.possatstack.app.wallet.FakeOnChainWalletEngine
 import com.possatstack.app.wallet.WalletError
+import com.possatstack.app.wallet.dollar.FakeStablecoinConnector
 import com.possatstack.app.wallet.lightning.FakeLightningEngine
 import com.possatstack.app.wallet.lightning.LightningPayment
 import com.possatstack.app.wallet.lightning.SendState
@@ -93,10 +94,11 @@ class SendScreensTest {
     private val charges = FakeChargeRecordStore()
     private val store = FakeSendRecordStore()
     private val settings = FakeStoreSettings()
+    private val connector = FakeStablecoinConnector()
     private val sends = fakeSendCoordinator(engine, store, charges, scope)
     private val orchestrator =
         DefaultPaymentOrchestrator(FakeOnChainWalletEngine(), engine, rates, charges, scope, Long.MAX_VALUE)
-    private val sales = SalesRepository(engine, orchestrator, charges, rates, settings, sends)
+    private val sales = SalesRepository(engine, orchestrator, charges, rates, settings, sends, connector)
     private val unlock = FakeUnlock()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private var screen by mutableStateOf<Screen>(Screen.Send(AppDestination.Send()))
@@ -141,7 +143,7 @@ class SendScreensTest {
                         is Screen.Send -> {
                             val model =
                                 sendModels.getOrPut(current.route) {
-                                    SendViewModel(sends, engine, rates, sales, settings, current.route)
+                                    SendViewModel(sends, engine, rates, sales, connector, settings, current.route)
                                 }
                             unlock.onUnlocked = { model.confirm { screen = Screen.Detail(it) } }
                             SendScreen(

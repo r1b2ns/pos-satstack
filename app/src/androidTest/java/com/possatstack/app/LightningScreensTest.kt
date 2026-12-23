@@ -25,6 +25,7 @@ import com.possatstack.app.ui.sales.SalesViewModel
 import com.possatstack.app.ui.theme.PosTheme
 import com.possatstack.app.wallet.FakeOnChainWalletEngine
 import com.possatstack.app.wallet.WalletError
+import com.possatstack.app.wallet.dollar.FakeStablecoinConnector
 import com.possatstack.app.wallet.lightning.FakeLightningEngine
 import com.possatstack.app.wallet.lightning.LightningEvent
 import com.possatstack.app.wallet.lightning.LightningUnavailableReason
@@ -63,7 +64,8 @@ class LightningScreensTest {
         )
     private val creator = ChargeCreator(orchestrator, engine)
     private val sends = fakeSendCoordinator(engine)
-    private val repository = SalesRepository(engine, orchestrator, records, rates, settings, sends)
+    private val repository =
+        SalesRepository(engine, orchestrator, records, rates, settings, sends, FakeStablecoinConnector())
     private val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
 
     private sealed interface Screen {

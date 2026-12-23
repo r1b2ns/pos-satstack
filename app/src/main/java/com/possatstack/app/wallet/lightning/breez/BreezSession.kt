@@ -1,5 +1,6 @@
 package com.possatstack.app.wallet.lightning.breez
 
+import breez_sdk_spark.ConversionType
 import breez_sdk_spark.InputType
 import breez_sdk_spark.LnurlPayRequest
 import breez_sdk_spark.Payment
@@ -11,6 +12,10 @@ import breez_sdk_spark.PrepareSendPaymentResponse
 import breez_sdk_spark.Rate
 import breez_sdk_spark.SdkEvent
 import breez_sdk_spark.SendPaymentRequest
+import com.possatstack.app.wallet.lightning.LightningEngineState
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import java.math.BigInteger
 
 internal interface BreezConnector {
     suspend fun connect(
@@ -49,9 +54,29 @@ internal interface BreezSession {
 
     suspend fun fiatRates(): List<Rate>
 
+    suspend fun tokenBalance(token: String): BigInteger
+
+    suspend fun conversionMinimum(
+        type: ConversionType,
+        token: String?,
+    ): BigInteger
+
+    suspend fun sparkAddress(): String
+
+    suspend fun stableLabel(): String?
+
+    suspend fun setStableLabel(label: String?)
+
     suspend fun disconnect()
 }
 
-internal interface FiatRateSource {
+internal interface BreezAccess {
+    val state: StateFlow<LightningEngineState>
+    val sdkEvents: SharedFlow<SdkEvent>
+
+    suspend fun <T> useSession(block: suspend (BreezSession) -> T): T
+}
+
+internal fun interface FiatRateSource {
     suspend fun fiatRates(): List<Rate>
 }

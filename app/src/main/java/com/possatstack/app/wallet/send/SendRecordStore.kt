@@ -1,5 +1,6 @@
 package com.possatstack.app.wallet.send
 
+import com.possatstack.app.wallet.dollar.DollarAmount
 import com.possatstack.app.wallet.lightning.SendStatus
 import com.possatstack.app.wallet.rate.CurrencyCode
 import com.possatstack.app.wallet.rate.ExchangeRate
@@ -27,9 +28,13 @@ data class SendRecord(
     val rateSource: String? = null,
     val rateFetchedAtEpochMs: Long? = null,
     val refundOf: String? = null,
+    val dollarMicros: Long? = null,
 ) {
     val totalSats: Long
         get() = amountSats + feeSats
+
+    val dollars: DollarAmount?
+        get() = dollarMicros?.let(::DollarAmount)
 
     val fiatAmount: FiatAmount?
         get() = if (minorUnits == null || currency == null) null else FiatAmount(minorUnits, CurrencyCode(currency))

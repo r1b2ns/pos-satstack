@@ -1,5 +1,6 @@
 package com.possatstack.app.wallet.rate
 
+import com.possatstack.app.wallet.dollar.DollarAmount
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -73,5 +74,15 @@ class FiatConversionTest {
     fun `negative amounts are rejected`() {
         assertThrows(IllegalArgumentException::class.java) { FiatConversion.toSats(brl(-1), rate()) }
         assertThrows(IllegalArgumentException::class.java) { FiatConversion.toFiat(-1, rate()) }
+    }
+
+    @Test
+    fun `dollars become local money and sats through the bitcoin price`() {
+        val dollarRate = ExchangeRate(CurrencyCode.USD, BigDecimal("45436.1"), "test", 0L)
+        val realRate = ExchangeRate(CurrencyCode.BRL, BigDecimal("257556.98"), "test", 0L)
+        val dollars = DollarAmount.ofCents(1_000L)
+        assertEquals(FiatAmount(5_669L, CurrencyCode.BRL), FiatConversion.toFiat(dollars, dollarRate, realRate))
+        assertEquals(22_008L, FiatConversion.toSats(dollars, dollarRate))
+        assertThrows(IllegalArgumentException::class.java) { FiatConversion.toSats(dollars, realRate) }
     }
 }

@@ -9,6 +9,9 @@ import com.possatstack.app.sales.SalesRepository
 import com.possatstack.app.store.StoreSettings
 import com.possatstack.app.util.AppLogger
 import com.possatstack.app.wallet.WalletError
+import com.possatstack.app.wallet.dollar.DollarAmount
+import com.possatstack.app.wallet.dollar.StablecoinConnector
+import com.possatstack.app.wallet.dollar.spendable
 import com.possatstack.app.wallet.lightning.LightningEngine
 import com.possatstack.app.wallet.lightning.LightningEngineState
 import com.possatstack.app.wallet.lightning.LightningUnavailableReason
@@ -31,6 +34,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.math.BigDecimal
+import java.math.RoundingMode
 import javax.inject.Inject
 
 enum class SendStep { READ, AMOUNT, REVIEW }
@@ -52,6 +57,7 @@ enum class SendProblem {
     AMOUNT_OUT_OF_RANGE,
     RECIPIENT_UNAVAILABLE,
     REFUND_TOO_HIGH,
+    NO_FUNDS,
     OTHER,
 }
 
@@ -65,6 +71,7 @@ data class SendReview(
     val totalFiat: FiatAmount?,
     val balanceAfterSats: Long,
     val rate: ExchangeRate?,
+    val dollarsAfter: DollarAmount? = null,
 ) {
     val missingSats: Long
         get() = (-balanceAfterSats).coerceAtLeast(0)
@@ -76,6 +83,7 @@ class SendViewModel internal constructor(
     private val engine: LightningEngine,
     private val rates: ExchangeRateProvider,
     private val sales: SalesRepository,
+    private val connector: StablecoinConnector,
     settings: StoreSettings,
     route: AppDestination.Send,
 ) : ViewModel() {
@@ -85,9 +93,10 @@ class SendViewModel internal constructor(
         engine: LightningEngine,
         rates: ExchangeRateProvider,
         sales: SalesRepository,
+        connector: StablecoinConnector,
         settings: StoreSettings,
         savedStateHandle: SavedStateHandle,
-    ) : this(sends, engine, rates, sales, settings, savedStateHandle.toRoute<AppDestination.Send>())
+    ) : this(sends, engine, rates, sales, connector, settings, savedStateHandle.toRoute<AppDestination.Send>())
 
     data class State(
         val currency: CurrencyCode,
@@ -162,9 +171,10 @@ class SendViewModel internal constructor(
         val target = state.value.target ?: return
         if (state.value.isRefund) return
         work {
-            val balance = engine.balanceSats()
+            val dollars = connector.spendable().takeIf { it > DollarAmount.ZERO && it >= connector.minimums().dollars }
+            val balance = if (dollars == null) engine.balanceSats() else availableSats()
             if (balance <= 0) throw WalletError.AmountOutOfRange
-            review(target, balance, isWholeBalance = true, enteredFiat = null)
+            review(target, balance, isWholeBalance = true, enteredFiat = null, dollars = dollars)
         }
     }
 
@@ -229,7 +239,7 @@ class SendViewModel internal constructor(
         if (state.value.isRefund && state.value.refundLimit == null) saleId?.let { loadRefund(it) }
         val target = sends.read(text)
         input = text
-        val balance = engine.balanceSats()
+        val balance = availableSats()
         val rate = rateOrNull()
         _state.update { it.copy(target = target, balanceSats = balance, rate = rate ?: it.rate) }
         val fixedSats = (target as? SendTarget.Invoice)?.amountSats ?: previousSats
@@ -251,11 +261,13 @@ class SendViewModel internal constructor(
         sats: Long,
         isWholeBalance: Boolean,
         enteredFiat: FiatAmount?,
+        dollars: DollarAmount? = null,
     ) {
         val rate = state.value.rate
         checkRefund(enteredFiat ?: rate?.let { FiatConversion.toFiat(sats, it) })
-        val quote = sends.quote(target, sats, isWholeBalance)
-        val balance = engine.balanceSats()
+        val quote = sends.quote(target, sats, isWholeBalance, dollars)
+        val cost = quote.dollars
+        val dollarsAfter = cost?.let { connector.balance() - it }
         val address = target as? SendTarget.Address
         val amountFiat = enteredFiat ?: rate?.let { FiatConversion.toFiat(quote.amountSats, it) }
         val feeFiat = rate?.let { FiatConversion.toFiat(quote.feeSats, it) }
@@ -273,10 +285,34 @@ class SendViewModel internal constructor(
                     } else {
                         FiatAmount(amountFiat.minorUnits + feeFiat.minorUnits, amountFiat.currency)
                     },
-                balanceAfterSats = balance - quote.totalSats,
+                balanceAfterSats =
+                    if (cost == null) {
+                        engine.balanceSats() - quote.totalSats
+                    } else {
+                        shareOf(quote.totalSats, checkNotNull(dollarsAfter), cost)
+                    },
                 rate = rate,
+                dollarsAfter = dollarsAfter,
             )
-        _state.update { it.copy(step = SendStep.REVIEW, review = review, balanceSats = balance) }
+        _state.update { it.copy(step = SendStep.REVIEW, review = review) }
+    }
+
+    private fun shareOf(
+        totalSats: Long,
+        left: DollarAmount,
+        cost: DollarAmount,
+    ): Long =
+        BigDecimal(totalSats)
+            .multiply(BigDecimal(left.micros))
+            .divide(BigDecimal(cost.micros), 0, RoundingMode.FLOOR)
+            .longValueExact()
+
+    private suspend fun availableSats(): Long {
+        val dollars = connector.spendable()
+        val sats = engine.balanceSats()
+        if (dollars == DollarAmount.ZERO) return sats
+        val dollarRate = rateOrNull(CurrencyCode.USD) ?: return sats
+        return sats + FiatConversion.toSats(dollars, dollarRate)
     }
 
     private fun checkRefund(amount: FiatAmount?) {
@@ -295,7 +331,7 @@ class SendViewModel internal constructor(
         }
     }
 
-    private suspend fun rateOrNull(): ExchangeRate? =
+    private suspend fun rateOrNull(currency: CurrencyCode = this.currency): ExchangeRate? =
         try {
             rates.rate(currency)
         } catch (exception: CancellationException) {
@@ -332,6 +368,7 @@ class SendViewModel internal constructor(
     private fun Throwable.toProblem(): SendProblem =
         when (this) {
             is RefundTooHigh -> SendProblem.REFUND_TOO_HIGH
+            is WalletError.InsufficientFunds -> SendProblem.NO_FUNDS
             is WalletError.InvoiceExpired -> SendProblem.EXPIRED
             is WalletError.WrongNetwork -> SendProblem.WRONG_NETWORK
             is WalletError.OwnInvoice -> SendProblem.OWN_INVOICE

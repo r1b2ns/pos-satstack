@@ -5,6 +5,9 @@ import com.possatstack.app.navigation.AppDestination
 import com.possatstack.app.sales.SalesRepository
 import com.possatstack.app.store.FakeStoreSettings
 import com.possatstack.app.wallet.WalletError
+import com.possatstack.app.wallet.dollar.DollarAmount
+import com.possatstack.app.wallet.dollar.DollarState
+import com.possatstack.app.wallet.dollar.FakeStablecoinConnector
 import com.possatstack.app.wallet.lightning.FakeLightningEngine
 import com.possatstack.app.wallet.lightning.LightningEngineState
 import com.possatstack.app.wallet.lightning.LightningPayment
@@ -41,9 +44,10 @@ class SendViewModelTest {
     private val rates = FakeExchangeRateProvider()
     private val store = FakeSendRecordStore()
     private val charges = FakeChargeRecordStore()
+    private val connector = FakeStablecoinConnector()
     private val coordinator = fakeSendCoordinator(engine, store, charges)
     private val sales =
-        SalesRepository(engine, FakePaymentOrchestrator(), charges, rates, FakeStoreSettings(), coordinator)
+        SalesRepository(engine, FakePaymentOrchestrator(), charges, rates, FakeStoreSettings(), coordinator, connector)
     private val started = mutableListOf<String>()
     private val expiresAt = System.currentTimeMillis() + 600_000L
     private val fixed = SendTarget.Invoice("lnbc100", 100L, "lunch", expiresAt)
@@ -56,7 +60,7 @@ class SendViewModelTest {
     }
 
     private fun viewModel(route: AppDestination.Send = AppDestination.Send()) =
-        SendViewModel(coordinator, engine, rates, sales, FakeStoreSettings(), route)
+        SendViewModel(coordinator, engine, rates, sales, connector, FakeStoreSettings(), route)
 
     private fun brl(cents: Long) = FiatAmount(cents, CurrencyCode.BRL)
 
@@ -246,5 +250,69 @@ class SendViewModelTest {
             val offline = viewModel(AppDestination.Send(refundOf = "sale"))
             advanceUntilIdle()
             assertEquals(SendProblem.NO_RATE, offline.state.value.problem)
+        }
+
+    @Test
+    fun `dollars count as balance and pay for the send`() =
+        runTest {
+            connector.state.value = DollarState.Available(isOn = true)
+            connector.dollars = DollarAmount.ofCents(500L)
+            engine.targets["big"] = fixed.copy(amountSats = 3_000L)
+            engine.dollarCost = DollarAmount.ofCents(302L)
+            val viewModel = viewModel()
+            viewModel.onRead("big")
+            advanceUntilIdle()
+            assertEquals(6_000L, viewModel.state.value.balanceSats)
+            val review = requireNotNull(viewModel.state.value.review)
+            assertEquals(DollarAmount.ofCents(198L), review.dollarsAfter)
+            assertTrue(viewModel.state.value.canSend)
+            viewModel.confirm { started += it }
+            advanceUntilIdle()
+            assertEquals(DollarAmount.ofCents(302L), store.records.single().dollars)
+        }
+
+    @Test
+    fun `dollars that do not cover the cost turn the send off`() =
+        runTest {
+            connector.state.value = DollarState.Available(isOn = true)
+            connector.dollars = DollarAmount.ofCents(100L)
+            engine.dollarCost = DollarAmount.ofCents(101L)
+            val viewModel = viewModel()
+            viewModel.onRead("fixed")
+            advanceUntilIdle()
+            assertEquals(2L, viewModel.state.value.review?.missingSats)
+            assertFalse(viewModel.state.value.canSend)
+        }
+
+    @Test
+    fun `sending everything takes the dollars too, unless they are below the minimum`() =
+        runTest {
+            connector.state.value = DollarState.Available(isOn = true)
+            connector.dollars = DollarAmount.ofCents(200L)
+            val viewModel = viewModel()
+            viewModel.onRead("open")
+            advanceUntilIdle()
+            viewModel.sendEverything()
+            advanceUntilIdle()
+            assertEquals(DollarAmount.ofCents(200L), engine.quotes.last().dollars)
+            assertEquals(3_000L, engine.quotes.last().amountSats + engine.sendFeeSats)
+            assertTrue(viewModel.state.value.canSend)
+
+            connector.dollars = DollarAmount.ofCents(50L)
+            viewModel.back()
+            viewModel.sendEverything()
+            advanceUntilIdle()
+            assertNull(engine.quotes.last().dollars)
+            assertEquals(1_000L, engine.quotes.last().totalSats)
+        }
+
+    @Test
+    fun `a wallet without funds is explained`() =
+        runTest {
+            engine.callFailure = WalletError.InsufficientFunds
+            val viewModel = viewModel()
+            viewModel.onRead("fixed")
+            advanceUntilIdle()
+            assertEquals(SendProblem.NO_FUNDS, viewModel.state.value.problem)
         }
 }

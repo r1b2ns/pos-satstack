@@ -9,5 +9,6 @@ value class CurrencyCode(val value: String) {
 
     companion object {
         val BRL = CurrencyCode("BRL")
+        val USD = CurrencyCode("USD")
     }
 }

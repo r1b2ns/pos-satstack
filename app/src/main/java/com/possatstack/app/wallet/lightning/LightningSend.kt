@@ -1,5 +1,7 @@
 package com.possatstack.app.wallet.lightning
 
+import com.possatstack.app.wallet.dollar.DollarAmount
+
 sealed interface SendTarget {
     val description: String?
 
@@ -25,6 +27,9 @@ interface SendQuote {
     val amountSats: Long
     val feeSats: Long
     val expiresAtEpochMs: Long
+
+    val dollars: DollarAmount?
+        get() = null
 
     val totalSats: Long
         get() = amountSats + feeSats

@@ -311,4 +311,9 @@
     <string name="backup_quiz_mistake">Alguma palavra não confere. Veja no papel se ela e a ordem estão certas.</string>
     <string name="backup_quiz_show_words">Ver as palavras de novo</string>
     <string name="backup_quiz_check">Conferir palavras</string>
+    <string name="dollar_value">US$ %1$s</string>
+    <string name="balance_in_dollar_and_bitcoin">%1$s em dólar · %2$s</string>
+    <string name="send_from_dollars">Sai do saldo em dólar</string>
+    <string name="send_problem_funds_title">Saldo insuficiente</string>
+    <string name="send_problem_funds_message">Seu saldo não cobre este valor mais a taxa.</string>
 </resources>

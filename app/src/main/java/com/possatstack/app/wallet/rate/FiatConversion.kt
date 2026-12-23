@@ -1,10 +1,12 @@
 package com.possatstack.app.wallet.rate
 
+import com.possatstack.app.wallet.dollar.DollarAmount
 import java.math.BigDecimal
 import java.math.RoundingMode
 
 object FiatConversion {
     private val SATS_PER_BTC = BigDecimal(100_000_000L)
+    private const val DOLLAR_DECIMALS = 6
 
     fun toSats(
         amount: FiatAmount,
@@ -34,6 +36,38 @@ object FiatConversion {
                 .divide(SATS_PER_BTC, 0, RoundingMode.HALF_UP)
                 .longValueExact()
         return FiatAmount(minorUnits, rate.currency)
+    }
+
+    fun toSats(
+        dollars: DollarAmount,
+        dollarRate: ExchangeRate,
+    ): Long {
+        requireDollarRate(dollarRate)
+        return BigDecimal.valueOf(dollars.micros, DOLLAR_DECIMALS)
+            .multiply(SATS_PER_BTC)
+            .divide(dollarRate.btcPrice, 0, RoundingMode.FLOOR)
+            .longValueExact()
+    }
+
+    fun toFiat(
+        dollars: DollarAmount,
+        dollarRate: ExchangeRate,
+        rate: ExchangeRate,
+    ): FiatAmount {
+        requireDollarRate(dollarRate)
+        requirePositive(rate)
+        val minorUnits =
+            BigDecimal.valueOf(dollars.micros, DOLLAR_DECIMALS)
+                .multiply(rate.btcPrice)
+                .movePointRight(rate.currency.fractionDigits)
+                .divide(dollarRate.btcPrice, 0, RoundingMode.HALF_UP)
+                .longValueExact()
+        return FiatAmount(minorUnits, rate.currency)
+    }
+
+    private fun requireDollarRate(rate: ExchangeRate) {
+        require(rate.currency == CurrencyCode.USD) { "rate must be in USD but is in ${rate.currency.value}" }
+        requirePositive(rate)
     }
 
     private fun requirePositive(rate: ExchangeRate) {

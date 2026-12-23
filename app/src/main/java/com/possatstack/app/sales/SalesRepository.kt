@@ -1,6 +1,9 @@
 package com.possatstack.app.sales
 
 import com.possatstack.app.store.StoreSettings
+import com.possatstack.app.wallet.dollar.DollarAmount
+import com.possatstack.app.wallet.dollar.StablecoinConnector
+import com.possatstack.app.wallet.dollar.balanceOrNull
 import com.possatstack.app.wallet.lightning.LightningEngine
 import com.possatstack.app.wallet.lightning.LightningEngineState
 import com.possatstack.app.wallet.lightning.LightningEvent
@@ -57,7 +60,10 @@ data class SalesDay(
     val total: FiatAmount?,
 )
 
-data class LightningBalance(val sats: Long, val fiat: FiatAmount?)
+data class LightningBalance(val sats: Long, val fiat: FiatAmount?, val dollars: DollarAmount? = null) {
+    val isEmpty: Boolean
+        get() = sats == 0L && (dollars == null || dollars == DollarAmount.ZERO)
+}
 
 @Singleton
 class SalesRepository internal constructor(
@@ -67,6 +73,7 @@ class SalesRepository internal constructor(
     private val rates: ExchangeRateProvider,
     private val settings: StoreSettings,
     private val sends: SendCoordinator,
+    private val connector: StablecoinConnector,
     private val now: () -> Long,
     private val zone: () -> ZoneId,
 ) {
@@ -78,6 +85,7 @@ class SalesRepository internal constructor(
         rates: ExchangeRateProvider,
         settings: StoreSettings,
         sends: SendCoordinator,
+        connector: StablecoinConnector,
     ) : this(
         engine = engine,
         orchestrator = orchestrator,
@@ -85,6 +93,7 @@ class SalesRepository internal constructor(
         rates = rates,
         settings = settings,
         sends = sends,
+        connector = connector,
         now = System::currentTimeMillis,
         zone = ZoneId::systemDefault,
     )
@@ -94,6 +103,7 @@ class SalesRepository internal constructor(
             engine.state.filter { it == LightningEngineState.Ready }.map { },
             engine.events.filter { it !is LightningEvent.PaymentDetected }.map { },
             sends.records.drop(1).map { },
+            connector.state.drop(1).map { },
         )
 
     val isStarting: Boolean
@@ -137,7 +147,20 @@ class SalesRepository internal constructor(
 
     suspend fun balance(): LightningBalance {
         val sats = engine.balanceSats()
-        return LightningBalance(sats, rateOrNull()?.let { FiatConversion.toFiat(sats, it) })
+        val dollars = connector.balanceOrNull()
+        return LightningBalance(sats, fiatBalance(sats, dollars), dollars)
+    }
+
+    private suspend fun fiatBalance(
+        sats: Long,
+        dollars: DollarAmount?,
+    ): FiatAmount? {
+        val rate = rateOrNull() ?: return null
+        val inBitcoin = FiatConversion.toFiat(sats, rate)
+        if (dollars == null || dollars == DollarAmount.ZERO) return inBitcoin
+        val dollarRate = rateOrNull(CurrencyCode.USD) ?: return null
+        val inDollars = FiatConversion.toFiat(dollars, dollarRate, rate)
+        return FiatAmount(inBitcoin.minorUnits + inDollars.minorUnits, rate.currency)
     }
 
     private fun total(paid: List<Sale>): FiatAmount? {
@@ -162,9 +185,9 @@ class SalesRepository internal constructor(
         )
     }
 
-    private suspend fun rateOrNull(): ExchangeRate? =
+    private suspend fun rateOrNull(currency: CurrencyCode = currency()): ExchangeRate? =
         try {
-            rates.rate(currency())
+            rates.rate(currency)
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {

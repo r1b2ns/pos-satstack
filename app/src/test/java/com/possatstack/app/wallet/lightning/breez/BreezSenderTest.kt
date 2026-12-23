@@ -3,6 +3,9 @@ package com.possatstack.app.wallet.lightning.breez
 import breez_sdk_spark.Bip21Details
 import breez_sdk_spark.BitcoinAddressDetails
 import breez_sdk_spark.BitcoinNetwork
+import breez_sdk_spark.ConversionEstimate
+import breez_sdk_spark.ConversionOptions
+import breez_sdk_spark.ConversionType
 import breez_sdk_spark.FeePolicy
 import breez_sdk_spark.InputType
 import breez_sdk_spark.LightningAddressDetails
@@ -14,6 +17,7 @@ import breez_sdk_spark.PrepareLnurlPayResponse
 import breez_sdk_spark.SdkException
 import breez_sdk_spark.SendPaymentOptions
 import com.possatstack.app.wallet.WalletError
+import com.possatstack.app.wallet.dollar.DollarAmount
 import com.possatstack.app.wallet.lightning.SendState
 import com.possatstack.app.wallet.lightning.SendStatus
 import com.possatstack.app.wallet.lightning.SendTarget
@@ -237,5 +241,51 @@ class BreezSenderTest {
             } catch (actual: SdkException.StorageException) {
                 assertEquals(session.storedFailure, actual)
             }
+        }
+
+    private fun conversion(dollars: Long) =
+        ConversionEstimate(
+            options = ConversionOptions(ConversionType.ToBitcoin("token"), null, null),
+            amountIn = BigInteger.valueOf(dollars),
+            amountOut = BigInteger.valueOf(54L),
+            fee = BigInteger.ONE,
+            amountAdjustment = null,
+        )
+
+    @Test
+    fun `a send paid from dollars never carries the id the SDK refuses`() =
+        runTest {
+            session.parsed = InputType.Bolt11Invoice(invoiceDetails())
+            session.conversion = conversion(25_000L)
+            val quote = sender.quote(invoice, 50L, feeIncluded = false)
+            assertEquals(DollarAmount(25_000L), quote.dollars)
+            sender.send(quote, "key")
+            assertNull(session.sendRequests.single().idempotencyKey)
+
+            session.parsed = InputType.LightningAddress(LightningAddressDetails("ana@example.com", payRequest()))
+            session.lnurlResponse = lnurlResponse(100UL, 100_000UL).copy(conversionEstimate = conversion(50_000L))
+            sender.send(sender.quote(address, 100L, feeIncluded = false), "key-2")
+            assertNull(session.lnurlSends.single().idempotencyKey)
+        }
+
+    @Test
+    fun `sending everything can start from the whole dollar balance`() =
+        runTest {
+            session.parsed = InputType.Bolt11Invoice(invoiceDetails(amountMsat = null))
+            session.conversion = conversion(2_000_000L)
+            sender.quote(openInvoice, 2_000L, feeIncluded = true, dollars = DollarAmount(2_000_000L))
+            val request = session.prepareRequests.single()
+            assertEquals(BigInteger.valueOf(2_000_000L), request.amount)
+            assertEquals(BreezDollar.TOKEN, request.tokenIdentifier)
+            assertEquals(BreezDollar.toBitcoin, request.conversionOptions?.conversionType)
+            assertEquals(FeePolicy.FEES_INCLUDED, request.feePolicy)
+        }
+
+    @Test
+    fun `a send paid from dollars is found by its invoice`() =
+        runTest {
+            session.status = PaymentStatus.COMPLETED
+            assertEquals(SendStatus.SENT, sender.find("record-id", "lnbcrt50")?.status)
+            assertEquals(listOf("lnbcrt50"), session.statusRequests)
         }
 }

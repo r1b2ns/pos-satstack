@@ -2,11 +2,14 @@ package com.possatstack.app.di
 
 import android.content.Context
 import com.possatstack.app.BuildConfig
+import com.possatstack.app.wallet.dollar.StablecoinConnector
 import com.possatstack.app.wallet.lightning.LightningEngine
+import com.possatstack.app.wallet.lightning.breez.BreezAccess
 import com.possatstack.app.wallet.lightning.breez.BreezConnector
 import com.possatstack.app.wallet.lightning.breez.BreezExchangeRateProvider
 import com.possatstack.app.wallet.lightning.breez.BreezLightningEngine
 import com.possatstack.app.wallet.lightning.breez.BreezSettings
+import com.possatstack.app.wallet.lightning.breez.BreezStablecoinConnector
 import com.possatstack.app.wallet.lightning.breez.FiatRateSource
 import com.possatstack.app.wallet.lightning.breez.SparkBreezConnector
 import com.possatstack.app.wallet.rate.ExchangeRateProvider
@@ -32,6 +35,13 @@ abstract class LightningModule {
 
     @Binds
     internal abstract fun bindFiatRateSource(impl: BreezLightningEngine): FiatRateSource
+
+    @Binds
+    internal abstract fun bindBreezAccess(impl: BreezLightningEngine): BreezAccess
+
+    @Binds
+    @Singleton
+    internal abstract fun bindStablecoinConnector(impl: BreezStablecoinConnector): StablecoinConnector
 
     @Binds
     internal abstract fun bindBreezConnector(impl: SparkBreezConnector): BreezConnector

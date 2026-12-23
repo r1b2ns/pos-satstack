@@ -1,6 +1,7 @@
 package com.possatstack.app.wallet.lightning
 
 import com.possatstack.app.wallet.WalletError
+import com.possatstack.app.wallet.dollar.DollarAmount
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -19,6 +20,7 @@ class FakeLightningEngine(
         override val amountSats: Long,
         override val feeSats: Long,
         override val expiresAtEpochMs: Long,
+        override val dollars: DollarAmount? = null,
     ) : SendQuote
 
     data class InvoiceRequest(val amountSats: Long, val memo: String?, val expirySeconds: Int)
@@ -45,6 +47,7 @@ class FakeLightningEngine(
     val sendStates = mutableMapOf<String, SendState>()
     var sent = listOf<SentPayment>()
     var sendFeeSats = 3L
+    var dollarCost: DollarAmount? = null
     var findFailure: Exception? = null
     var onSend: suspend (id: String) -> SendState = { SendState(SendStatus.SENT, sendFeeSats) }
 
@@ -109,6 +112,7 @@ class FakeLightningEngine(
         target: SendTarget,
         amountSats: Long,
         feeIncluded: Boolean,
+        dollars: DollarAmount?,
     ): SendQuote {
         callFailure?.let { throw it }
         val invoice = target as? SendTarget.Invoice
@@ -119,6 +123,7 @@ class FakeLightningEngine(
             amountSats = if (feeIncluded) amountSats - sendFeeSats else amountSats,
             feeSats = sendFeeSats,
             expiresAtEpochMs = invoice?.expiresAtEpochMs ?: (now() + 60_000L),
+            dollars = dollars ?: dollarCost,
         ).also { quotes += it }
     }
 

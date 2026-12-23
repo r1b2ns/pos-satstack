@@ -1,5 +1,6 @@
 package com.possatstack.app.wallet.lightning
 
+import com.possatstack.app.wallet.dollar.DollarAmount
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -28,6 +29,7 @@ interface LightningEngine {
         target: SendTarget,
         amountSats: Long,
         feeIncluded: Boolean,
+        dollars: DollarAmount? = null,
     ): SendQuote
 
     suspend fun send(

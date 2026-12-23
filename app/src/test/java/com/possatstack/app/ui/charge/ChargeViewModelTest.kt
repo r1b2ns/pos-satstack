@@ -4,6 +4,7 @@ import com.possatstack.app.MainDispatcherRule
 import com.possatstack.app.sales.SalesRepository
 import com.possatstack.app.store.FakeStoreSettings
 import com.possatstack.app.wallet.WalletError
+import com.possatstack.app.wallet.dollar.FakeStablecoinConnector
 import com.possatstack.app.wallet.lightning.FakeLightningEngine
 import com.possatstack.app.wallet.lightning.LightningEngineState
 import com.possatstack.app.wallet.lightning.LightningEvent
@@ -43,7 +44,15 @@ class ChargeViewModelTest {
         ChargeViewModel(
             ChargeCreator(orchestrator, engine),
             rates,
-            SalesRepository(engine, orchestrator, records, rates, settings, fakeSendCoordinator(engine)),
+            SalesRepository(
+                engine,
+                orchestrator,
+                records,
+                rates,
+                settings,
+                fakeSendCoordinator(engine),
+                FakeStablecoinConnector(),
+            ),
             settings,
         )
 

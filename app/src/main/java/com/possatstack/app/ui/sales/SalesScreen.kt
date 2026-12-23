@@ -44,6 +44,7 @@ import com.possatstack.app.ui.components.InfoBanner
 import com.possatstack.app.ui.components.PosCard
 import com.possatstack.app.ui.components.SecondaryButton
 import com.possatstack.app.ui.components.SectionTitle
+import com.possatstack.app.ui.components.dollarText
 import com.possatstack.app.ui.components.fiatText
 import com.possatstack.app.ui.components.satsText
 import com.possatstack.app.ui.theme.PosInk
@@ -53,6 +54,7 @@ import com.possatstack.app.ui.theme.PosNeutralContainer
 import com.possatstack.app.ui.theme.PosSuccess
 import com.possatstack.app.ui.theme.PosSuccessContainer
 import com.possatstack.app.util.PosDateFormat
+import com.possatstack.app.wallet.dollar.DollarAmount
 
 @Composable
 fun SalesScreen(
@@ -112,13 +114,9 @@ private fun BalanceCard(
             Text(text = stringResource(R.string.balance_title), fontSize = 14.sp, color = PosMuted)
             Text(text = fiatText(balance?.fiat), fontSize = 36.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             if (balance != null) {
-                Text(
-                    text = stringResource(R.string.balance_kept_in_bitcoin, satsText(balance.sats)),
-                    fontSize = 14.sp,
-                    color = PosMuted,
-                )
+                Text(text = balanceParts(balance), fontSize = 14.sp, color = PosMuted)
             }
-            if (balance != null && balance.sats > 0) {
+            if (balance != null && !balance.isEmpty) {
                 SecondaryButton(
                     label = stringResource(R.string.send_title),
                     onClick = onSend,
@@ -126,6 +124,16 @@ private fun BalanceCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun balanceParts(balance: LightningBalance): String {
+    val dollars = balance.dollars?.takeIf { it > DollarAmount.ZERO }
+    return if (dollars == null) {
+        stringResource(R.string.balance_kept_in_bitcoin, satsText(balance.sats))
+    } else {
+        stringResource(R.string.balance_in_dollar_and_bitcoin, dollarText(dollars), satsText(balance.sats))
     }
 }
 

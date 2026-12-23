@@ -1,9 +1,12 @@
 package com.possatstack.app.wallet.lightning.breez
 
+import breez_sdk_spark.ConversionEstimate
+import breez_sdk_spark.ConversionType
 import breez_sdk_spark.FeePolicy
 import breez_sdk_spark.InputType
 import breez_sdk_spark.LnurlPayRequest
 import breez_sdk_spark.Payment
+import breez_sdk_spark.PaymentRequest
 import breez_sdk_spark.PaymentStatus
 import breez_sdk_spark.PaymentType
 import breez_sdk_spark.PrepareLnurlPayRequest
@@ -87,13 +90,22 @@ internal class FakeBreezSession : BreezSession {
     override suspend fun prepareSend(request: PrepareSendPaymentRequest): PrepareSendPaymentResponse {
         prepareRequests += request
         prepareFailure?.let { throw it }
+        if (request.paymentRequest == PaymentRequest.Input(SPARK_ADDRESS)) {
+            return PrepareSendPaymentResponse(
+                paymentMethod = SendPaymentMethod.SparkAddress(SPARK_ADDRESS, BigInteger.ZERO, null),
+                amount = requireNotNull(request.amount),
+                tokenIdentifier = null,
+                conversionEstimate = conversion,
+                feePolicy = FeePolicy.FEES_EXCLUDED,
+            )
+        }
         val invoice = (parsed as InputType.Bolt11Invoice).v1
         val fixed = invoice.amountMsat?.let { BigInteger.valueOf(((it + 999UL) / 1_000UL).toLong()) }
         return PrepareSendPaymentResponse(
             paymentMethod = SendPaymentMethod.Bolt11Invoice(invoice, null, feeSats.toULong()),
             amount = request.amount ?: requireNotNull(fixed),
             tokenIdentifier = null,
-            conversionEstimate = null,
+            conversionEstimate = conversion,
             feePolicy = request.feePolicy ?: FeePolicy.FEES_EXCLUDED,
         )
     }
@@ -125,8 +137,34 @@ internal class FakeBreezSession : BreezSession {
 
     override suspend fun fiatRates(): List<Rate> = listOf(Rate("BRL", 560_000.0))
 
+    var tokens: BigInteger = BigInteger.ZERO
+    var label: String? = null
+    val labels = mutableListOf<String?>()
+    var conversion: ConversionEstimate? = null
+
+    override suspend fun tokenBalance(token: String): BigInteger = tokens
+
+    override suspend fun conversionMinimum(
+        type: ConversionType,
+        token: String?,
+    ): BigInteger = BigInteger.valueOf(if (type is ConversionType.FromBitcoin) 30L else 816_000L)
+
+    override suspend fun sparkAddress(): String = SPARK_ADDRESS
+
+    override suspend fun stableLabel(): String? = label
+
+    override suspend fun setStableLabel(label: String?) {
+        failure?.let { throw it }
+        this.label = label
+        labels += label
+    }
+
     override suspend fun disconnect() {
         disconnectCount++
         disconnectFailure?.let { throw it }
+    }
+
+    companion object {
+        const val SPARK_ADDRESS = "spark1"
     }
 }

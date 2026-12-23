@@ -26,6 +26,7 @@ internal fun SendProblem.title(): Int =
         SendProblem.AMOUNT_OUT_OF_RANGE -> R.string.send_problem_amount_title
         SendProblem.RECIPIENT_UNAVAILABLE -> R.string.send_problem_recipient_title
         SendProblem.REFUND_TOO_HIGH -> R.string.send_problem_refund_title
+        SendProblem.NO_FUNDS -> R.string.send_problem_funds_title
         SendProblem.OTHER -> R.string.problem_other_title
     }
 
@@ -48,6 +49,7 @@ internal fun SendProblem.message(): Int =
         SendProblem.AMOUNT_OUT_OF_RANGE -> R.string.send_problem_amount_message
         SendProblem.RECIPIENT_UNAVAILABLE -> R.string.send_problem_recipient_message
         SendProblem.REFUND_TOO_HIGH -> R.string.send_problem_refund_message
+        SendProblem.NO_FUNDS -> R.string.send_problem_funds_message
         SendProblem.OTHER -> R.string.problem_other_message
     }
 

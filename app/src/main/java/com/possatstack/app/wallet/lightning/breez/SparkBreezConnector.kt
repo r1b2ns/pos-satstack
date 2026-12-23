@@ -5,13 +5,16 @@ import breez_sdk_spark.Bolt11InvoiceDescription
 import breez_sdk_spark.BreezSdk
 import breez_sdk_spark.Config
 import breez_sdk_spark.ConnectRequest
+import breez_sdk_spark.ConversionType
 import breez_sdk_spark.EventListener
+import breez_sdk_spark.FetchConversionLimitsRequest
 import breez_sdk_spark.FetchLightningSendStatusRequest
 import breez_sdk_spark.GetInfoRequest
 import breez_sdk_spark.GetPaymentRequest
 import breez_sdk_spark.InputType
 import breez_sdk_spark.ListPaymentsRequest
 import breez_sdk_spark.LnurlPayRequest
+import breez_sdk_spark.Network
 import breez_sdk_spark.Payment
 import breez_sdk_spark.PaymentStatus
 import breez_sdk_spark.PaymentType
@@ -25,9 +28,14 @@ import breez_sdk_spark.ReceivePaymentRequest
 import breez_sdk_spark.SdkEvent
 import breez_sdk_spark.Seed
 import breez_sdk_spark.SendPaymentRequest
+import breez_sdk_spark.StableBalanceActiveLabel
+import breez_sdk_spark.StableBalanceConfig
+import breez_sdk_spark.StableBalanceToken
+import breez_sdk_spark.UpdateUserSettingsRequest
 import breez_sdk_spark.defaultConfig
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import java.math.BigInteger
 import javax.inject.Inject
 
 internal class SparkBreezConnector(private val adjustConfig: (Config) -> Config) : BreezConnector {
@@ -44,6 +52,7 @@ internal class SparkBreezConnector(private val adjustConfig: (Config) -> Config)
             defaultConfig(settings.network).copy(
                 apiKey = settings.apiKey,
                 preferSparkOverLightning = false,
+                stableBalanceConfig = if (settings.network == Network.MAINNET) dollarConfig() else null,
             )
         val sdk =
             breez_sdk_spark.connect(
@@ -66,6 +75,12 @@ internal class SparkBreezConnector(private val adjustConfig: (Config) -> Config)
         return SparkBreezSession(sdk)
     }
 }
+
+private fun dollarConfig(): StableBalanceConfig =
+    StableBalanceConfig(
+        tokens = listOf(StableBalanceToken(BreezDollar.LABEL, BreezDollar.TOKEN)),
+        defaultActiveLabel = null,
+    )
 
 private class SparkBreezSession(private val sdk: BreezSdk) : BreezSession {
     override suspend fun createInvoice(
@@ -127,6 +142,29 @@ private class SparkBreezSession(private val sdk: BreezSdk) : BreezSession {
         ).payments
 
     override suspend fun fiatRates(): List<Rate> = sdk.listFiatRates().rates
+
+    override suspend fun tokenBalance(token: String): BigInteger =
+        sdk.getInfo(GetInfoRequest(ensureSynced = false)).tokenBalances[token]?.balance ?: BigInteger.ZERO
+
+    override suspend fun conversionMinimum(
+        type: ConversionType,
+        token: String?,
+    ): BigInteger = sdk.fetchConversionLimits(FetchConversionLimitsRequest(type, token)).minFromAmount ?: BigInteger.ONE
+
+    override suspend fun sparkAddress(): String =
+        sdk.receivePayment(ReceivePaymentRequest(ReceivePaymentMethod.SparkAddress)).paymentRequest
+
+    override suspend fun stableLabel(): String? = sdk.getUserSettings().stableBalanceActiveLabel
+
+    override suspend fun setStableLabel(label: String?) =
+        sdk.updateUserSettings(
+            UpdateUserSettingsRequest(
+                sparkPrivateModeEnabled = null,
+                stableBalanceActiveLabel =
+                    if (label == null) StableBalanceActiveLabel.Unset else StableBalanceActiveLabel.Set(label),
+                sparkMasterIdentityPublicKey = null,
+            ),
+        )
 
     override suspend fun disconnect() = sdk.disconnect()
 }

@@ -2,6 +2,8 @@ package com.possatstack.app.wallet.lightning.breez
 
 import breez_sdk_spark.BitcoinNetwork
 import breez_sdk_spark.Bolt11InvoiceDetails
+import breez_sdk_spark.ConversionEstimate
+import breez_sdk_spark.ConversionOptions
 import breez_sdk_spark.FeePolicy
 import breez_sdk_spark.InputType
 import breez_sdk_spark.LnurlPayRequest
@@ -18,6 +20,7 @@ import breez_sdk_spark.SendPaymentMethod
 import breez_sdk_spark.SendPaymentOptions
 import breez_sdk_spark.SendPaymentRequest
 import com.possatstack.app.wallet.WalletError
+import com.possatstack.app.wallet.dollar.DollarAmount
 import com.possatstack.app.wallet.lightning.SendQuote
 import com.possatstack.app.wallet.lightning.SendState
 import com.possatstack.app.wallet.lightning.SendStatus
@@ -31,6 +34,7 @@ internal data class BreezSendQuote(
     override val feeSats: Long,
     override val expiresAtEpochMs: Long,
     val prepared: Prepared,
+    override val dollars: DollarAmount? = null,
 ) : SendQuote {
     sealed interface Prepared {
         data class Invoice(val response: PrepareSendPaymentResponse) : Prepared
@@ -46,11 +50,12 @@ internal class BreezSender(private val session: BreezSession, private val networ
         target: SendTarget,
         amountSats: Long,
         feeIncluded: Boolean,
+        dollars: DollarAmount? = null,
     ): BreezSendQuote =
         try {
             when (target) {
-                is SendTarget.Invoice -> quoteInvoice(target, amountSats, feeIncluded)
-                is SendTarget.Address -> quoteAddress(target, amountSats, feeIncluded)
+                is SendTarget.Invoice -> quoteInvoice(target, amountSats, feeIncluded, dollars)
+                is SendTarget.Address -> quoteAddress(target, amountSats, feeIncluded, dollars)
             }
         } catch (exception: SdkException) {
             throw exception.quoteRejection() ?: exception
@@ -164,13 +169,17 @@ internal class BreezSender(private val session: BreezSession, private val networ
         target: SendTarget.Invoice,
         amountSats: Long,
         feeIncluded: Boolean,
+        dollars: DollarAmount?,
     ): BreezSendQuote {
         require(!feeIncluded || target.amountSats == null) { "A fixed amount cannot include the fee" }
+        require(dollars == null || feeIncluded) { "Only the whole balance is taken in dollars" }
         val response =
             session.prepareSend(
                 PrepareSendPaymentRequest(
                     paymentRequest = PaymentRequest.Input(target.bolt11),
-                    amount = if (target.amountSats == null) BigInteger.valueOf(amountSats) else null,
+                    amount = if (target.amountSats == null) BigInteger.valueOf(dollars?.micros ?: amountSats) else null,
+                    tokenIdentifier = dollars?.let { BreezDollar.TOKEN },
+                    conversionOptions = dollars?.let { ConversionOptions(BreezDollar.toBitcoin, null, null) },
                     feePolicy = policy(feeIncluded),
                 ),
             )
@@ -185,6 +194,7 @@ internal class BreezSender(private val session: BreezSession, private val networ
             feeSats = fee,
             expiresAtEpochMs = target.expiresAtEpochMs,
             prepared = BreezSendQuote.Prepared.Invoice(response),
+            dollars = response.conversionEstimate.dollars(),
         )
     }
 
@@ -192,28 +202,38 @@ internal class BreezSender(private val session: BreezSession, private val networ
         target: SendTarget.Address,
         amountSats: Long,
         feeIncluded: Boolean,
+        dollars: DollarAmount?,
     ): BreezSendQuote {
         val details = payRequestOf(parse(target.input)) ?: throw WalletError.RecipientUnavailable
         if (details.domain != target.domain) throw WalletError.RecipientUnavailable
         val response =
             session.prepareLnurlPay(
                 PrepareLnurlPayRequest(
-                    amount = BigInteger.valueOf(amountSats),
+                    amount = BigInteger.valueOf(dollars?.micros ?: amountSats),
                     payRequest = details,
+                    tokenIdentifier = dollars?.let { BreezDollar.TOKEN },
+                    conversionOptions = dollars?.let { ConversionOptions(BreezDollar.toBitcoin, null, null) },
                     feePolicy = policy(feeIncluded),
                 ),
             )
         val invoice = response.invoiceDetails
         val fee = response.feeSats.toLong()
-        val receiver = if (feeIncluded) amountSats - fee else amountSats
+        val invoiceSats = invoice.amountMsat?.let(::ceilToSats) ?: throw WalletError.RecipientUnavailable
+        val receiver =
+            when {
+                dollars != null -> invoiceSats
+                feeIncluded -> amountSats - fee
+                else -> amountSats
+            }
         if (invoice.network != expectedNetwork()) throw WalletError.WrongNetwork
-        if (invoice.amountMsat?.let(::ceilToSats) != receiver) throw WalletError.RecipientUnavailable
+        if (invoiceSats != receiver) throw WalletError.RecipientUnavailable
         return BreezSendQuote(
             invoice = invoice.invoice.bolt11,
             amountSats = receiver,
             feeSats = fee,
             expiresAtEpochMs = invoice.expiresAtEpochMs(),
             prepared = BreezSendQuote.Prepared.Address(response),
+            dollars = response.conversionEstimate.dollars(),
         )
     }
 
@@ -239,11 +259,14 @@ internal class BreezSender(private val session: BreezSession, private val networ
                                 preferSpark = false,
                                 completionTimeoutSecs = COMPLETION_TIMEOUT_SECONDS,
                             ),
-                        idempotencyKey = id,
+                        idempotencyKey = id.takeIf { quote.dollars == null },
                     ),
                 )
-            is BreezSendQuote.Prepared.Address -> session.lnurlPay(LnurlPayRequest(prepared.response, id))
+            is BreezSendQuote.Prepared.Address ->
+                session.lnurlPay(LnurlPayRequest(prepared.response, id.takeIf { quote.dollars == null }))
         }
+
+    private fun ConversionEstimate?.dollars(): DollarAmount? = this?.let { DollarAmount(it.amountIn.longValueExact()) }
 
     private fun policy(feeIncluded: Boolean): FeePolicy =
         if (feeIncluded) FeePolicy.FEES_INCLUDED else FeePolicy.FEES_EXCLUDED

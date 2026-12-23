@@ -2,6 +2,7 @@ package com.possatstack.app.wallet.send
 
 import com.possatstack.app.util.AppLogger
 import com.possatstack.app.wallet.WalletError
+import com.possatstack.app.wallet.dollar.DollarAmount
 import com.possatstack.app.wallet.lightning.LightningEngine
 import com.possatstack.app.wallet.lightning.LightningEngineState
 import com.possatstack.app.wallet.lightning.LightningEvent
@@ -97,6 +98,7 @@ class SendCoordinator internal constructor(
         target: SendTarget,
         amountSats: Long,
         feeIncluded: Boolean = false,
+        dollars: DollarAmount? = null,
     ): SendQuote {
         if (target is SendTarget.Invoice) {
             mutex.withLock { requirePayable(target.bolt11, target.expiresAtEpochMs) }
@@ -104,7 +106,7 @@ class SendCoordinator internal constructor(
         if (target is SendTarget.Address && amountSats !in target.minSats..target.maxSats) {
             throw WalletError.AmountOutOfRange
         }
-        return engine.quoteSend(target, amountSats, feeIncluded)
+        return engine.quoteSend(target, amountSats, feeIncluded, dollars)
     }
 
     suspend fun send(
@@ -141,7 +143,8 @@ class SendCoordinator internal constructor(
             }
         val known = _records.value
         val knownIds = known.map { it.id }.toSet()
-        return (known + sent.filter { it.id !in knownIds }.map { it.toRecord() })
+        val paidFromDollars = known.filter { it.dollars != null && it.status != SendStatus.FAILED }.map { it.invoice }
+        return (known + sent.filter { it.id !in knownIds && it.invoice !in paidFromDollars }.map { it.toRecord() })
             .sortedByDescending { it.createdAtEpochMs }
     }
 
@@ -197,12 +200,32 @@ class SendCoordinator internal constructor(
 
     private suspend fun onEvent(event: LightningEvent) {
         when (event) {
-            is LightningEvent.PaymentSent -> settle(event.paymentId, SendState(SendStatus.SENT, event.feeSats))
-            is LightningEvent.PaymentSendFailed -> settle(event.paymentId, SendState(SendStatus.FAILED))
+            is LightningEvent.PaymentSent ->
+                settle(
+                    recordId(event.paymentId, event.invoice),
+                    SendState(SendStatus.SENT, event.feeSats),
+                )
+            is LightningEvent.PaymentSendFailed ->
+                settle(
+                    recordId(event.paymentId, event.invoice),
+                    SendState(SendStatus.FAILED),
+                )
             is LightningEvent.Synced -> reconcileInBackground(isSynced = true)
             is LightningEvent.PaymentDetected, is LightningEvent.PaymentReceived -> Unit
         }
     }
+
+    private suspend fun recordId(
+        paymentId: String,
+        invoice: String?,
+    ): String =
+        mutex.withLock {
+            load()
+            val known = _records.value
+            val fromDollars =
+                known.lastOrNull { it.dollars != null && it.invoice == invoice && it.status == SendStatus.PENDING }
+            if (known.any { it.id == paymentId }) paymentId else fromDollars?.id ?: paymentId
+        }
 
     private fun reconcileInBackground(isSynced: Boolean) {
         scope.launch {
@@ -296,6 +319,7 @@ class SendCoordinator internal constructor(
             rateSource = details.rate?.source,
             rateFetchedAtEpochMs = details.rate?.fetchedAtEpochMs,
             refundOf = details.refundOf,
+            dollarMicros = dollars?.micros,
         )
     }
 

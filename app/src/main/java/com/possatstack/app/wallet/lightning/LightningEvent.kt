@@ -10,9 +10,9 @@ sealed interface LightningEvent {
         val atEpochMs: Long,
     ) : LightningEvent
 
-    data class PaymentSent(val paymentId: String, val feeSats: Long) : LightningEvent
+    data class PaymentSent(val paymentId: String, val feeSats: Long, val invoice: String? = null) : LightningEvent
 
-    data class PaymentSendFailed(val paymentId: String) : LightningEvent
+    data class PaymentSendFailed(val paymentId: String, val invoice: String? = null) : LightningEvent
 
     data object Synced : LightningEvent
 }

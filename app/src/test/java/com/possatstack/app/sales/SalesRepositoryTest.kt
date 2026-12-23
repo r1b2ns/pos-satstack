@@ -2,6 +2,8 @@ package com.possatstack.app.sales
 
 import com.possatstack.app.store.FakeStoreSettings
 import com.possatstack.app.wallet.WalletError
+import com.possatstack.app.wallet.dollar.DollarAmount
+import com.possatstack.app.wallet.dollar.FakeStablecoinConnector
 import com.possatstack.app.wallet.lightning.FakeLightningEngine
 import com.possatstack.app.wallet.lightning.LightningPayment
 import com.possatstack.app.wallet.lightning.LightningUnavailableReason
@@ -34,6 +36,7 @@ class SalesRepositoryTest {
     private val records = FakeChargeRecordStore()
     private val rates = FakeExchangeRateProvider()
     private val sends = FakeSendRecordStore()
+    private val connector = FakeStablecoinConnector()
     private val repository =
         SalesRepository(
             engine = engine,
@@ -42,6 +45,7 @@ class SalesRepositoryTest {
             rates = rates,
             settings = FakeStoreSettings(),
             sends = fakeSendCoordinator(engine, sends),
+            connector = connector,
             now = { NOW },
             zone = { ZoneId.of("America/Sao_Paulo") },
         )
@@ -136,9 +140,21 @@ class SalesRepositoryTest {
     fun `balance works without a rate`() =
         runTest {
             receive("a", sats = 1_000L)
-            assertEquals(LightningBalance(1_000L, brl(560)), repository.balance())
+            assertEquals(LightningBalance(1_000L, brl(560), DollarAmount.ZERO), repository.balance())
             rates.failure = RuntimeException("offline")
-            assertEquals(LightningBalance(1_000L, null), repository.balance())
+            assertEquals(LightningBalance(1_000L, null, DollarAmount.ZERO), repository.balance())
+        }
+
+    @Test
+    fun `balance adds dollars, and survives without them`() =
+        runTest {
+            receive("a", sats = 1_000L)
+            connector.dollars = DollarAmount.ofCents(200L)
+            val balance = repository.balance()
+            assertEquals(LightningBalance(1_000L, brl(560 + 1_120), DollarAmount.ofCents(200L)), balance)
+            assertFalse(balance.isEmpty)
+            connector.goOffline()
+            assertEquals(LightningBalance(1_000L, brl(560), null), repository.balance())
         }
 
     @Test

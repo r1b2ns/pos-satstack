@@ -4,6 +4,7 @@ import breez_sdk_spark.Rate
 import breez_sdk_spark.SdkEvent
 import com.possatstack.app.util.AppLogger
 import com.possatstack.app.wallet.WalletError
+import com.possatstack.app.wallet.dollar.DollarAmount
 import com.possatstack.app.wallet.lightning.LightningEngine
 import com.possatstack.app.wallet.lightning.LightningEngineState
 import com.possatstack.app.wallet.lightning.LightningEvent
@@ -42,7 +43,7 @@ internal class BreezLightningEngine(
     private val settings: BreezSettings,
     private val scope: CoroutineScope,
     private val now: () -> Long = System::currentTimeMillis,
-) : LightningEngine, FiatRateSource {
+) : LightningEngine, FiatRateSource, BreezAccess {
     @Inject
     constructor(
         secretStore: SignerSecretStore,
@@ -60,6 +61,9 @@ internal class BreezLightningEngine(
 
     private val _events = MutableSharedFlow<LightningEvent>(extraBufferCapacity = EVENT_BUFFER)
     override val events: SharedFlow<LightningEvent> = _events.asSharedFlow()
+
+    private val _sdkEvents = MutableSharedFlow<SdkEvent>(extraBufferCapacity = EVENT_BUFFER)
+    override val sdkEvents: SharedFlow<SdkEvent> = _sdkEvents.asSharedFlow()
 
     private val _lastSyncedAtEpochMs = MutableStateFlow<Long?>(null)
     override val lastSyncedAtEpochMs: StateFlow<Long?> = _lastSyncedAtEpochMs.asStateFlow()
@@ -115,9 +119,10 @@ internal class BreezLightningEngine(
         target: SendTarget,
         amountSats: Long,
         feeIncluded: Boolean,
+        dollars: DollarAmount?,
     ): SendQuote {
         require(amountSats > 0) { "amountSats must be > 0" }
-        return withSender { it.quote(target, amountSats, feeIncluded) }
+        return withSender { it.quote(target, amountSats, feeIncluded, dollars) }
     }
 
     override suspend fun send(
@@ -135,7 +140,7 @@ internal class BreezLightningEngine(
     ): SendState? = withSender { it.find(id, invoice) }
 
     override suspend fun sentPayments(): List<SentPayment> =
-        withSession { it.sent(SENT_LIMIT) }.map(BreezEventMapper::toSentPayment)
+        withSession { it.sent(SENT_LIMIT) }.mapNotNull(BreezEventMapper::toSentPayment)
 
     override suspend fun fiatRates(): List<Rate> = withSession { it.fiatRates() }
 
@@ -185,6 +190,7 @@ internal class BreezLightningEngine(
     }
 
     private suspend fun onSdkEvent(event: SdkEvent) {
+        _sdkEvents.tryEmit(event)
         try {
             val lightningEvent = BreezEventMapper.toLightningEvent(event) ?: return
             if (lightningEvent == LightningEvent.Synced) _lastSyncedAtEpochMs.value = now()
@@ -209,6 +215,8 @@ internal class BreezLightningEngine(
             AppLogger.warning(TAG, "Lightning disconnect failed: ${exception.describeWithout(settings.apiKey)}")
         }
     }
+
+    override suspend fun <T> useSession(block: suspend (BreezSession) -> T): T = withSession(block)
 
     private suspend fun <T> withSender(block: suspend (BreezSender) -> T): T =
         withSession { block(BreezSender(it, settings.network)) }

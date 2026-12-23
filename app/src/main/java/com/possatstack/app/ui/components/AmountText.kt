@@ -5,6 +5,8 @@ import androidx.compose.ui.res.stringResource
 import com.possatstack.app.R
 import com.possatstack.app.util.FiatFormatter
 import com.possatstack.app.util.SatsFormatter
+import com.possatstack.app.wallet.dollar.DollarAmount
+import com.possatstack.app.wallet.rate.CurrencyCode
 import com.possatstack.app.wallet.rate.ExchangeRate
 import com.possatstack.app.wallet.rate.FiatAmount
 
@@ -14,6 +16,10 @@ fun satsText(sats: Long): String = stringResource(R.string.sats_value, SatsForma
 @Composable
 fun fiatText(amount: FiatAmount?): String =
     amount?.let(FiatFormatter::format) ?: stringResource(R.string.value_unavailable)
+
+@Composable
+fun dollarText(amount: DollarAmount): String =
+    stringResource(R.string.dollar_value, FiatFormatter.formatNumber(FiatAmount(amount.cents, CurrencyCode.USD)))
 
 @Composable
 fun rateText(rate: ExchangeRate): String =

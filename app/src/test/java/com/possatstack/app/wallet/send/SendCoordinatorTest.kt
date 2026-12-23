@@ -1,6 +1,7 @@
 package com.possatstack.app.wallet.send
 
 import com.possatstack.app.wallet.WalletError
+import com.possatstack.app.wallet.dollar.DollarAmount
 import com.possatstack.app.wallet.lightning.FakeLightningEngine
 import com.possatstack.app.wallet.lightning.LightningEvent
 import com.possatstack.app.wallet.lightning.LightningUnavailableReason
@@ -253,5 +254,25 @@ class SendCoordinatorTest {
             assertEquals(listOf("restored", "a"), coordinator.history().map { it.id })
             engine.callFailure = WalletError.LightningUnavailable(LightningUnavailableReason.NO_NETWORK)
             assertEquals(listOf("a"), coordinator.history().map { it.id })
+        }
+
+    @Test
+    fun `a send paid from dollars is settled by its invoice and listed once`() =
+        runTest {
+            engine.dollarCost = DollarAmount.ofCents(10L)
+            engine.onSend = { SendState(SendStatus.PENDING, 3L) }
+            val coordinator = coordinator()
+            coordinator.start()
+            coordinator.pay()
+            runCurrent()
+            assertEquals(100_000L, store.records.single().dollarMicros)
+            engine.emit(LightningEvent.PaymentSent("sdk-id", 2L, "other"))
+            runCurrent()
+            assertEquals(SendStatus.PENDING, coordinator.record().status)
+            engine.emit(LightningEvent.PaymentSent("sdk-id", 2L, "lnbc1"))
+            runCurrent()
+            assertEquals(SendStatus.SENT, coordinator.record().status)
+            engine.sent = listOf(SentPayment("sdk-id", "lnbc1", 100L, 2L, SendStatus.SENT, null, 5L))
+            assertEquals(listOf("send-1"), coordinator.history().map { it.id })
         }
 }
