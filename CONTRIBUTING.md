@@ -45,13 +45,21 @@ Every change in behavior needs tests. Use the fakes instead of the real network.
 ./gradlew :app:testDebugUnitTest
 ```
 
+Check the style too. `./gradlew :app:ktlintFormat` fixes most problems.
+
+```bash
+./gradlew :app:ktlintCheck
+```
+
+GitHub runs both on every pull request, and also builds the debug and release versions. It needs no API key. Screen tests do not run there, so run them yourself when you change a screen.
+
 Screen tests are in `app/src/androidTest`. **Do not run `connectedAndroidTest` on a device that holds a real wallet**: it uninstalls the app at the end, and the wallet goes with it. The [README](README.md#tests) explains the safe way.
 
 ## Pull requests
 
 1. Fork the repository and create a branch from `main`.
 2. Keep the change focused on one thing. Open an issue first for big changes or new dependencies.
-3. Make sure the app builds and the tests pass.
+3. Make sure the app builds, and the tests and the style check pass.
 4. Write commit titles in English, in the imperative: `Show the fee before sending`.
 5. Fill in the pull request template, including screenshots for screen changes. Use sample data only, never a real wallet.
 
