@@ -91,6 +91,13 @@ fun WalletSeedPhraseScreen(
     val words = mnemonic?.split(" ") ?: emptyList()
     var selectedTab by remember { mutableStateOf(BackupTab.Seeds) }
     var hasBackedUp by remember { mutableStateOf(false) }
+    var quiz by remember { mutableStateOf<BackupQuiz?>(null) }
+
+    val currentQuiz = quiz
+    if (currentQuiz != null && onContinue != null) {
+        BackupQuizContent(quiz = currentQuiz, onSolved = onContinue, onShowWords = { quiz = null })
+        return
+    }
 
     Column(
         modifier =
@@ -134,7 +141,7 @@ fun WalletSeedPhraseScreen(
             ConfirmAndContinue(
                 checked = hasBackedUp && words.isNotEmpty(),
                 onCheckedChange = { hasBackedUp = it },
-                onContinue = onContinue,
+                onContinue = { quiz = BackupQuiz.of(words) },
             )
         }
     }
@@ -327,7 +334,7 @@ private fun ConfirmAndContinue(
         }
         Spacer(Modifier.height(8.dp))
         PrimaryButton(
-            label = stringResource(R.string.done),
+            label = stringResource(R.string.send_continue),
             enabled = checked,
             onClick = onContinue,
         )

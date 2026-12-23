@@ -348,4 +348,10 @@
     <string name="refund_pending_value">%1$s (in progress)</string>
     <string name="sale_refunded">Refunded</string>
     <string name="sale_partly_refunded">Partly refunded</string>
+    <string name="backup_quiz_title">Check your notes</string>
+    <string name="backup_quiz_message">Type these words from the paper where you wrote the phrase.</string>
+    <string name="backup_quiz_word">Word %1$d</string>
+    <string name="backup_quiz_mistake">Some word does not match. Check your paper and the order of the words.</string>
+    <string name="backup_quiz_show_words">See the words again</string>
+    <string name="backup_quiz_check">Check words</string>
 </resources>

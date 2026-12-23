@@ -48,6 +48,6 @@ class SharedPreferencesStoreSettings
             const val FILE_NAME = "store_settings"
             const val KEY_NAME = "name"
             const val KEY_CURRENCY = "currency"
-            const val KEY_BACKUP = "backup_confirmed"
+            const val KEY_BACKUP = "backup_words_confirmed"
         }
     }

@@ -305,4 +305,10 @@
     <string name="refund_pending_value">%1$s (em andamento)</string>
     <string name="sale_refunded">Devolvida</string>
     <string name="sale_partly_refunded">Devolvida em parte</string>
+    <string name="backup_quiz_title">Confira o que você anotou</string>
+    <string name="backup_quiz_message">Digite estas palavras olhando o papel em que você anotou a frase.</string>
+    <string name="backup_quiz_word">Palavra %1$d</string>
+    <string name="backup_quiz_mistake">Alguma palavra não confere. Veja no papel se ela e a ordem estão certas.</string>
+    <string name="backup_quiz_show_words">Ver as palavras de novo</string>
+    <string name="backup_quiz_check">Conferir palavras</string>
 </resources>
