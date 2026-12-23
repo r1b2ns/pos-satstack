@@ -55,6 +55,7 @@ internal class FakeBreezSession : BreezSession {
     var receivedSinceArg: Long? = null
     var disconnectCount = 0
     var disconnectFailure: Exception? = null
+    var beforeDisconnect: suspend () -> Unit = {}
 
     override suspend fun createInvoice(
         amountSats: Long,
@@ -198,6 +199,7 @@ internal class FakeBreezSession : BreezSession {
 
     override suspend fun disconnect() {
         disconnectCount++
+        beforeDisconnect()
         disconnectFailure?.let { throw it }
     }
 

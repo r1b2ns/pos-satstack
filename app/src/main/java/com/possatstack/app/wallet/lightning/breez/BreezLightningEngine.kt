@@ -72,6 +72,9 @@ internal class BreezLightningEngine(
     private var connectJob: Job? = null
 
     @Volatile
+    private var disconnectJob: Job? = null
+
+    @Volatile
     private var session: BreezSession? = null
 
     override suspend fun start() {
@@ -89,8 +92,13 @@ internal class BreezLightningEngine(
     override suspend fun wipe() {
         lifecycle.withLock {
             shutDown()
-            if (!settings.storageRoot.deleteRecursively()) {
-                AppLogger.warning(TAG, "Could not delete every Lightning storage file")
+            deleteStorage()
+            disconnectJob?.takeIf { it.isActive }?.let { pending ->
+                disconnectJob =
+                    scope.launch {
+                        pending.join()
+                        deleteStorage()
+                    }
             }
         }
     }
@@ -181,6 +189,7 @@ internal class BreezLightningEngine(
         }
 
     private suspend fun connect(): BreezSession {
+        disconnectJob?.join()
         val mnemonic = secretStore.readMnemonic()
         return try {
             connector.connect(settings, mnemonic, ::onSdkEvent)
@@ -207,12 +216,26 @@ internal class BreezLightningEngine(
         session = null
         _lastSyncedAtEpochMs.value = null
         _state.value = LightningEngineState.Stopped
+        if (current != null) disconnectJob = scope.launch { disconnect(current) }
+        withTimeoutOrNull(DISCONNECT_TIMEOUT_MS) { disconnectJob?.join() }
+        if (disconnectJob?.isActive == true) {
+            AppLogger.warning(TAG, "Lightning is still disconnecting in the background")
+        }
+    }
+
+    private suspend fun disconnect(session: BreezSession) {
         try {
-            current?.disconnect()
+            session.disconnect()
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {
             AppLogger.warning(TAG, "Lightning disconnect failed: ${exception.describeWithout(settings.apiKey)}")
+        }
+    }
+
+    private fun deleteStorage() {
+        if (!settings.storageRoot.deleteRecursively()) {
+            AppLogger.warning(TAG, "Could not delete every Lightning storage file")
         }
     }
 
@@ -242,5 +265,6 @@ internal class BreezLightningEngine(
         const val SENT_LIMIT = 100
         const val RETRY_DELAY_MS = 15_000L
         const val CONNECT_TIMEOUT_MS = 60_000L
+        const val DISCONNECT_TIMEOUT_MS = 5_000L
     }
 }

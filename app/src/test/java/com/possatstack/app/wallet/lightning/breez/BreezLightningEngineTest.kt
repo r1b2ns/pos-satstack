@@ -9,10 +9,12 @@ import com.possatstack.app.wallet.lightning.LightningEvent
 import com.possatstack.app.wallet.lightning.LightningInvoice
 import com.possatstack.app.wallet.lightning.LightningUnavailableReason
 import com.possatstack.app.wallet.signer.FakeSignerSecretStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -227,6 +229,60 @@ class BreezLightningEngineTest {
             engine.start()
             runCurrent()
             assertEquals(listOf("seed words", "new seed"), connector.connectedWith)
+        }
+
+    @Test
+    fun `wipe offline does not wait for a disconnect that hangs`() =
+        runTest {
+            val released = CompletableDeferred<Unit>()
+            connector.session.beforeDisconnect = { released.await() }
+            val engine = newEngine()
+            engine.start()
+            runCurrent()
+
+            engine.wipe()
+            assertEquals(5_000L, currentTime)
+            assertFalse(folder.root.resolve("breez").exists())
+            assertEquals(LightningEngineState.Stopped, engine.state.value)
+
+            folder.root.resolve("breez/regtest").mkdirs()
+            released.complete(Unit)
+            runCurrent()
+            assertFalse(folder.root.resolve("breez").exists())
+        }
+
+    @Test
+    fun `a new connection waits for the old one to end`() =
+        runTest {
+            val released = CompletableDeferred<Unit>()
+            connector.session.beforeDisconnect = { released.await() }
+            val engine = newEngine()
+            engine.start()
+            runCurrent()
+
+            engine.stop()
+            engine.start()
+            advanceTimeBy(61_000L)
+            assertEquals(1, connector.connectedWith.size)
+            assertEquals(unavailable(LightningUnavailableReason.NO_NETWORK), engine.state.value)
+
+            released.complete(Unit)
+            advanceTimeBy(15_000L)
+            assertEquals(2, connector.connectedWith.size)
+            assertEquals(LightningEngineState.Ready, engine.state.value)
+        }
+
+    @Test
+    fun `stopping twice while disconnecting never disconnects twice`() =
+        runTest {
+            connector.session.beforeDisconnect = { CompletableDeferred<Unit>().await() }
+            val engine = newEngine()
+            engine.start()
+            runCurrent()
+            engine.stop()
+            engine.wipe()
+            assertEquals(1, connector.session.disconnectCount)
+            assertFalse(folder.root.resolve("breez").exists())
         }
 
     @Test
